@@ -1,0 +1,37 @@
+/* Shared disclosures, review actions and workspace layout. */
+.page-root > .simple-page { max-width: 1120px; }
+.task-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.task-card { display: flex; flex-direction: column; align-items: flex-start; border: 1px solid var(--border); border-radius: 12px; padding: 28px; background: var(--surface); }
+.task-card:hover { border-color: var(--indigo); background: var(--indigo-soft); }
+.task-card > svg { color: var(--indigo); margin-bottom: 22px; }
+.task-card h2, .task-card h3 { font-size: 20px; font-weight: 650; margin-bottom: 8px; }
+.task-card p { font-size: var(--text-md); color: var(--text-2); line-height: 1.65; margin-bottom: 24px; }
+.task-card > span { display: flex; align-items: center; gap: 12px; color: var(--indigo); font-size: var(--text-md); font-weight: 600; margin-top: auto; }
+.simple-note { margin-top: 22px; max-width: 760px; }
+.simple-details { margin: 16px 0; border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; background: var(--surface); }
+.simple-details > summary { cursor: pointer; color: var(--text-2); font-size: var(--text-sm); font-weight: 600; }
+.simple-details[open] > summary { margin-bottom: 18px; }
+.simple-connection span:not(.connection-dot) { display: inline !important; }
+.connection-settings-fields { display: flex; flex-direction: column; gap: 12px; }
+.connection-settings-fields label { display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: var(--text-md); }
+.connection-settings-fields .simple-details { margin: 0; }
+.connection-settings-fields select { width: 100%; max-width: none; }
+.document-choices { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 20px 20px 0; }
+.document-extra-filters { margin: 0 20px 20px; }
+.document-extra-filters .workspace-fields { margin-bottom: 0; }
+.actions-details { position: relative; flex-shrink: 0; }
+.actions-details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 7px; }
+.actions-details > summary::-webkit-details-marker { display: none; }
+.actions-details[open] > summary { background: var(--indigo-dim); }
+.actions-details-content { position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; display: grid; gap: 6px; padding: 10px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-md); border-radius: 10px; z-index: 20; }
+.actions-details-content .btn { justify-content: flex-start; }
+.invoice-kind-help { padding: 0 20px 16px; }
+.invoice-optional { margin: 22px 0 0; }
+.invoice-optional > .form-section { padding-top: 4px; }
+.invoice-optional .checkbox-label { margin-top: 0; }
+@media (max-width: 768px) {
+  .task-grid { grid-template-columns: 1fr; }
+  .task-card { padding: 22px; }
+  .document-choices { grid-template-columns: 1fr; padding: 16px; }
+  .document-extra-filters { margin-inline: 16px; }
+}

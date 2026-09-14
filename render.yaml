@@ -1,0 +1,56 @@
+# Render Blueprint — godvalley.ai (single Web Service: FastAPI + React SPA)
+# Dashboard: New > Blueprint > connect repo, then set secret env vars (see Docs/DELIVERY_STATUS.md).
+
+services:
+  - type: web
+    name: godvalley
+    runtime: python
+    # Source PDFs must survive restarts/deploys. Provision only after reviewing disk cost.
+    plan: starter
+    disk:
+      name: bank-evidence
+      mountPath: /var/data
+      sizeGB: 10
+    region: singapore
+    branch: main
+    buildCommand: bash scripts/render-build.sh
+    startCommand: uv run --no-sync uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.13.15"
+      - key: NODE_VERSION
+        value: "24.20.0"
+      - key: PDF_TEXT_EXTRACTION
+        value: mistral
+      - key: DOCS_DIR
+        value: /var/data/bank-evidence
+      - key: BILLING_CHECKOUT_ENABLED
+        value: "false"
+      - key: CORS_ALLOW_ORIGINS
+        value: https://godvalley.ai,https://www.godvalley.ai
+      # Secrets — set in Render dashboard (Blueprint prompts when sync: false)
+      - key: APP_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_HOST
+        sync: false
+      - key: DATABASE_PORT
+        value: "5432"
+      - key: DATABASE_NAME
+        value: postgres
+      - key: DATABASE_USER
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: MISTRAL_API_KEY
+        sync: false

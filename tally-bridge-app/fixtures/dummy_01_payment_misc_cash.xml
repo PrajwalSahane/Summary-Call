@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PVS probe: Payment 1.00 — Dr Miscellaneous Expenses, Cr Cash (default TallyPrime ledgers). Replace __DATE__ with yyyymmdd. -->
+<ENVELOPE>
+  <HEADER>
+    <VERSION>1</VERSION>
+    <TALLYREQUEST>Import</TALLYREQUEST>
+    <TYPE>Data</TYPE>
+    <ID>Vouchers</ID>
+  </HEADER>
+  <BODY>
+    <DESC></DESC>
+    <DATA>
+      <TALLYMESSAGE xmlns:UDF="TallyUDF">
+        <LEDGER NAME="Miscellaneous Expenses" ACTION="Create">
+          <NAME>Miscellaneous Expenses</NAME>
+          <PARENT>Indirect Expenses</PARENT>
+          <ISBILLWISEON>No</ISBILLWISEON>
+          <OPENINGBALANCE>0</OPENINGBALANCE>
+        </LEDGER>
+      </TALLYMESSAGE>
+      <TALLYMESSAGE xmlns:UDF="TallyUDF">
+        <VOUCHER VCHTYPE="Payment" ACTION="Create" OBJVIEW="Accounting Voucher View">
+          <DATE>__DATE__</DATE>
+          <EFFECTIVEDATE>__DATE__</EFFECTIVEDATE>
+          <NARRATION>PVS probe dummy_01_payment_misc_cash</NARRATION>
+          <VOUCHERTYPENAME>Payment</VOUCHERTYPENAME>
+          <PARTYLEDGERNAME>Miscellaneous Expenses</PARTYLEDGERNAME>
+          <GUID>pvs-probe-dummy-01</GUID>
+          <ALLLEDGERENTRIES.LIST>
+            <LEDGERNAME>Miscellaneous Expenses</LEDGERNAME>
+            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+            <AMOUNT>1.00</AMOUNT>
+          </ALLLEDGERENTRIES.LIST>
+          <ALLLEDGERENTRIES.LIST>
+            <LEDGERNAME>Cash</LEDGERNAME>
+            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+            <AMOUNT>-1.00</AMOUNT>
+          </ALLLEDGERENTRIES.LIST>
+        </VOUCHER>
+      </TALLYMESSAGE>
+    </DATA>
+  </BODY>
+</ENVELOPE>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PVS probe: create ledger PVSProbeParty (Sundry Debtors) then Receipt 1.00 from party to Cash. -->
+<ENVELOPE>
+  <HEADER>
+    <VERSION>1</VERSION>
+    <TALLYREQUEST>Import</TALLYREQUEST>
+    <TYPE>Data</TYPE>
+    <ID>Vouchers</ID>
+  </HEADER>
+  <BODY>
+    <DESC></DESC>
+    <DATA>
+      <TALLYMESSAGE xmlns:UDF="TallyUDF">
+        <LEDGER NAME="PVSProbeParty" ACTION="Create">
+          <NAME>PVSProbeParty</NAME>
+          <PARENT>Sundry Debtors</PARENT>
+          <ISBILLWISEON>No</ISBILLWISEON>
+          <OPENINGBALANCE>0</OPENINGBALANCE>
+        </LEDGER>
+      </TALLYMESSAGE>
+      <TALLYMESSAGE xmlns:UDF="TallyUDF">
+        <VOUCHER VCHTYPE="Receipt" ACTION="Create" OBJVIEW="Accounting Voucher View">
+          <DATE>__DATE__</DATE>
+          <EFFECTIVEDATE>__DATE__</EFFECTIVEDATE>
+          <NARRATION>PVS probe dummy_03_ledger_then_receipt</NARRATION>
+          <VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME>
+          <PARTYLEDGERNAME>PVSProbeParty</PARTYLEDGERNAME>
+          <GUID>pvs-probe-dummy-03</GUID>
+          <ALLLEDGERENTRIES.LIST>
+            <LEDGERNAME>PVSProbeParty</LEDGERNAME>
+            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+            <AMOUNT>-1.00</AMOUNT>
+          </ALLLEDGERENTRIES.LIST>
+          <ALLLEDGERENTRIES.LIST>
+            <LEDGERNAME>Cash</LEDGERNAME>
+            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+            <AMOUNT>1.00</AMOUNT>
+          </ALLLEDGERENTRIES.LIST>
+        </VOUCHER>
+      </TALLYMESSAGE>
+    </DATA>
+  </BODY>
+</ENVELOPE>

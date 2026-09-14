@@ -1,0 +1,42 @@
+# Versioned, non-secret defaults. Environment variables with the same names override these.
+# Credentials, deployment addresses, provider product IDs and testing overrides belong in .env.
+
+[security]
+ACCESS_TOKEN_TTL_SECONDS = 900
+REFRESH_TOKEN_TTL_SECONDS = 2592000
+
+[database]
+# Per process: leave headroom within the shared 15-session Supabase pool.
+DB_POOL_MIN = 1
+DB_POOL_MAX = 5
+DB_COMMAND_TIMEOUT = 60
+DB_MAX_INACTIVE_CONN_LIFETIME = 300
+DB_DISABLE_STATEMENT_CACHE = false
+
+[extraction]
+BANK_AI_PROVIDER = "openrouter"
+OPENROUTER_REQUEST_TIMEOUT_SECONDS = 600
+PDF_TEXT_EXTRACTION = "auto"
+PDF_AUTO_AVG_CHARS_THRESHOLD = 100
+# Total pages per transaction request: four new pages plus one overlapping page.
+GEMINI_BATCH_SIZE = 5
+GEMINI_BATCH_CONCURRENCY = 5
+GEMINI_REQUEST_TIMEOUT_SECONDS = 300
+GEMINI_ORDERED_BATCHES = false
+
+[billing]
+# These switches are fail-closed rollout/rollback controls, not paid entitlements.
+BILLING_CHECKOUT_ENABLED = false
+BILLING_PROCESSING_ENABLED = true
+
+[processing_free]
+BILLING_FREE_CONCURRENCY = 1
+BILLING_FREE_ATTEMPTS = 20
+BILLING_FREE_PAGES = 100
+BILLING_FREE_STORAGE_BYTES = 104857600
+
+[processing_paid]
+BILLING_PAID_CONCURRENCY = 2
+BILLING_PAID_ATTEMPTS = 200
+BILLING_PAID_PAGES = 2000
+BILLING_PAID_STORAGE_BYTES = 1073741824

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PVS probe: Receipt 1.00 — older sample style (P&amp;L vs Cash). Some companies reject this as illogical; use dummy_01 first. -->
+<ENVELOPE>
+  <HEADER>
+    <VERSION>1</VERSION>
+    <TALLYREQUEST>Import</TALLYREQUEST>
+    <TYPE>Data</TYPE>
+    <ID>Vouchers</ID>
+  </HEADER>
+  <BODY>
+    <DESC></DESC>
+    <DATA>
+      <TALLYMESSAGE xmlns:UDF="TallyUDF">
+        <VOUCHER VCHTYPE="Receipt" ACTION="Create" OBJVIEW="Accounting Voucher View">
+          <DATE>__DATE__</DATE>
+          <EFFECTIVEDATE>__DATE__</EFFECTIVEDATE>
+          <NARRATION>PVS probe dummy_02_receipt_pnl_cash</NARRATION>
+          <VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME>
+          <PARTYLEDGERNAME>Profit &amp; Loss A/c</PARTYLEDGERNAME>
+          <GUID>pvs-probe-dummy-02</GUID>
+          <ALLLEDGERENTRIES.LIST>
+            <LEDGERNAME>Profit &amp; Loss A/c</LEDGERNAME>
+            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+            <AMOUNT>-1.00</AMOUNT>
+          </ALLLEDGERENTRIES.LIST>
+          <ALLLEDGERENTRIES.LIST>
+            <LEDGERNAME>Cash</LEDGERNAME>
+            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+            <AMOUNT>1.00</AMOUNT>
+          </ALLLEDGERENTRIES.LIST>
+        </VOUCHER>
+      </TALLYMESSAGE>
+    </DATA>
+  </BODY>
+</ENVELOPE>

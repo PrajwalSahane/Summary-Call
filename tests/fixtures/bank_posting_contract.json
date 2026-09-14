@@ -1,0 +1,93 @@
+{
+  "statement_id": 3,
+  "company": "QA \"Frozen\" & <Books>",
+  "rows": [
+    {
+      "id": 1,
+      "statement_id": 3,
+      "tx_type": "Payment",
+      "direction": "Withdrawal",
+      "amount": 1250.75,
+      "tx_date": "01/04/2026",
+      "narration": "Synthetic \"entry 1\" & <reference>",
+      "ledger": "Supplier \"A\" & <Co>"
+    },
+    {
+      "id": 2,
+      "statement_id": 3,
+      "tx_type": "Receipt",
+      "direction": "Deposit",
+      "amount": 0.01,
+      "tx_date": "2026-04-02",
+      "narration": "Synthetic \"entry 2\" & <reference>",
+      "ledger": "Supplier \"A\" & <Co>"
+    },
+    {
+      "id": 3,
+      "statement_id": 3,
+      "tx_type": "Contra",
+      "direction": "Withdrawal",
+      "amount": 110,
+      "tx_date": "03-Apr-2026",
+      "narration": "Synthetic \"entry 3\" & <reference>",
+      "ledger": "Supplier \"A\" & <Co>"
+    },
+    {
+      "id": 4,
+      "statement_id": 3,
+      "tx_type": "Contra",
+      "direction": "Deposit",
+      "amount": 590.5,
+      "tx_date": "04/04/2026",
+      "narration": "Synthetic \"entry 4\" & <reference>",
+      "ledger": "Supplier \"A\" & <Co>"
+    },
+    {
+      "id": 5,
+      "statement_id": 3,
+      "tx_type": "Contra Withdrawal",
+      "direction": null,
+      "amount": -64.2,
+      "tx_date": "05/04/2026",
+      "narration": "Synthetic \"entry 5\" & <reference>",
+      "ledger": "Supplier \"A\" & <Co>"
+    },
+    {
+      "id": 6,
+      "statement_id": 3,
+      "tx_type": "Custom \"Voucher\" & <Adjustment>",
+      "direction": "Deposit",
+      "amount": 75.25,
+      "tx_date": "06/04/2026",
+      "narration": "Synthetic \"entry 6\" & <reference>",
+      "ledger": "Supplier \"A\" & <Co>"
+    },
+    {
+      "id": 7,
+      "statement_id": 3,
+      "tx_type": "Payment",
+      "direction": "Withdrawal",
+      "amount": 100,
+      "tx_date": "07/04/2026",
+      "narration": "Synthetic \"entry 7\" & <reference>",
+      "ledger": "Sundry Creditors"
+    }
+  ],
+  "options": {
+    "parts": "vouchers_only",
+    "config": {
+      "tallyCompany": "QA \"Frozen\" & <Books>"
+    },
+    "ledgerDefaults": {
+      "bankLedger": "QA Bank & <Current>",
+      "partyLedger": "Unused default",
+      "autoCreate": true
+    },
+    "importOptions": {
+      "includeSvRange": true
+    },
+    "statementFrom": "01/04/2026",
+    "statementTo": "30/04/2026"
+  },
+  "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ENVELOPE>\n  <HEADER>\n    <VERSION>1</VERSION>\n    <TALLYREQUEST>Import</TALLYREQUEST>\n    <TYPE>Data</TYPE>\n    <ID>Vouchers</ID>\n  </HEADER>\n  <BODY>\n    <DESC>\n      <STATICVARIABLES>\n        <SVCURRENTCOMPANY>QA &quot;Frozen&quot; &amp; &lt;Books&gt;</SVCURRENTCOMPANY>\n        <SVFROMDATE>1-Apr-2026</SVFROMDATE>\n        <SVTODATE>30-Apr-2026</SVTODATE>\n      </STATICVARIABLES>\n    </DESC>\n    <DATA>\n      <TALLYMESSAGE xmlns:UDF=\"TallyUDF\">\n        <VOUCHER VCHTYPE=\"Payment\" ACTION=\"Create\" OBJVIEW=\"Accounting Voucher View\" REMOTEID=\"pvs-stmt3-tx1\">\n          <DATE>20260401</DATE>\n          <EFFECTIVEDATE>20260401</EFFECTIVEDATE>\n          <NARRATION>Synthetic &quot;entry 1&quot; &amp; &lt;reference&gt;</NARRATION>\n          <VOUCHERTYPENAME>Payment</VOUCHERTYPENAME>\n          <PARTYLEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</PARTYLEDGERNAME>\n          <REMOTEID>pvs-stmt3-tx1</REMOTEID>\n          <GUID>pvs-stmt3-tx1</GUID>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>\n            <AMOUNT>-1250.75</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>QA Bank &amp; &lt;Current&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>\n            <AMOUNT>1250.75</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n        </VOUCHER>\n      </TALLYMESSAGE>\n      <TALLYMESSAGE xmlns:UDF=\"TallyUDF\">\n        <VOUCHER VCHTYPE=\"Receipt\" ACTION=\"Create\" OBJVIEW=\"Accounting Voucher View\" REMOTEID=\"pvs-stmt3-tx2\">\n          <DATE>20260402</DATE>\n          <EFFECTIVEDATE>20260402</EFFECTIVEDATE>\n          <NARRATION>Synthetic &quot;entry 2&quot; &amp; &lt;reference&gt;</NARRATION>\n          <VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME>\n          <PARTYLEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</PARTYLEDGERNAME>\n          <REMOTEID>pvs-stmt3-tx2</REMOTEID>\n          <GUID>pvs-stmt3-tx2</GUID>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>\n            <AMOUNT>0.01</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>QA Bank &amp; &lt;Current&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>\n            <AMOUNT>-0.01</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n        </VOUCHER>\n      </TALLYMESSAGE>\n      <TALLYMESSAGE xmlns:UDF=\"TallyUDF\">\n        <VOUCHER VCHTYPE=\"Contra\" ACTION=\"Create\" OBJVIEW=\"Accounting Voucher View\" REMOTEID=\"pvs-stmt3-tx3\">\n          <DATE>20260403</DATE>\n          <EFFECTIVEDATE>20260403</EFFECTIVEDATE>\n          <NARRATION>Synthetic &quot;entry 3&quot; &amp; &lt;reference&gt;</NARRATION>\n          <VOUCHERTYPENAME>Contra</VOUCHERTYPENAME>\n          <PARTYLEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</PARTYLEDGERNAME>\n          <REMOTEID>pvs-stmt3-tx3</REMOTEID>\n          <GUID>pvs-stmt3-tx3</GUID>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>\n            <AMOUNT>-110.00</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>QA Bank &amp; &lt;Current&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>\n            <AMOUNT>110.00</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n        </VOUCHER>\n      </TALLYMESSAGE>\n      <TALLYMESSAGE xmlns:UDF=\"TallyUDF\">\n        <VOUCHER VCHTYPE=\"Contra\" ACTION=\"Create\" OBJVIEW=\"Accounting Voucher View\" REMOTEID=\"pvs-stmt3-tx4\">\n          <DATE>20260404</DATE>\n          <EFFECTIVEDATE>20260404</EFFECTIVEDATE>\n          <NARRATION>Synthetic &quot;entry 4&quot; &amp; &lt;reference&gt;</NARRATION>\n          <VOUCHERTYPENAME>Contra</VOUCHERTYPENAME>\n          <PARTYLEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</PARTYLEDGERNAME>\n          <REMOTEID>pvs-stmt3-tx4</REMOTEID>\n          <GUID>pvs-stmt3-tx4</GUID>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>\n            <AMOUNT>590.50</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>QA Bank &amp; &lt;Current&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>\n            <AMOUNT>-590.50</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n        </VOUCHER>\n      </TALLYMESSAGE>\n      <TALLYMESSAGE xmlns:UDF=\"TallyUDF\">\n        <VOUCHER VCHTYPE=\"Contra\" ACTION=\"Create\" OBJVIEW=\"Accounting Voucher View\" REMOTEID=\"pvs-stmt3-tx5\">\n          <DATE>20260405</DATE>\n          <EFFECTIVEDATE>20260405</EFFECTIVEDATE>\n          <NARRATION>Synthetic &quot;entry 5&quot; &amp; &lt;reference&gt;</NARRATION>\n          <VOUCHERTYPENAME>Contra</VOUCHERTYPENAME>\n          <PARTYLEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</PARTYLEDGERNAME>\n          <REMOTEID>pvs-stmt3-tx5</REMOTEID>\n          <GUID>pvs-stmt3-tx5</GUID>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>\n            <AMOUNT>-64.20</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>QA Bank &amp; &lt;Current&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>\n            <AMOUNT>64.20</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n        </VOUCHER>\n      </TALLYMESSAGE>\n      <TALLYMESSAGE xmlns:UDF=\"TallyUDF\">\n        <VOUCHER VCHTYPE=\"Custom &quot;Voucher&quot; &amp; &lt;Adjustment&gt;\" ACTION=\"Create\" OBJVIEW=\"Accounting Voucher View\" REMOTEID=\"pvs-stmt3-tx6\">\n          <DATE>20260406</DATE>\n          <EFFECTIVEDATE>20260406</EFFECTIVEDATE>\n          <NARRATION>Synthetic &quot;entry 6&quot; &amp; &lt;reference&gt;</NARRATION>\n          <VOUCHERTYPENAME>Custom &quot;Voucher&quot; &amp; &lt;Adjustment&gt;</VOUCHERTYPENAME>\n          <PARTYLEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</PARTYLEDGERNAME>\n          <REMOTEID>pvs-stmt3-tx6</REMOTEID>\n          <GUID>pvs-stmt3-tx6</GUID>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>Supplier &quot;A&quot; &amp; &lt;Co&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>\n            <AMOUNT>75.25</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>QA Bank &amp; &lt;Current&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>\n            <AMOUNT>-75.25</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n        </VOUCHER>\n      </TALLYMESSAGE>\n      <TALLYMESSAGE xmlns:UDF=\"TallyUDF\">\n        <VOUCHER VCHTYPE=\"Payment\" ACTION=\"Create\" OBJVIEW=\"Accounting Voucher View\" REMOTEID=\"pvs-stmt3-tx7\">\n          <DATE>20260407</DATE>\n          <EFFECTIVEDATE>20260407</EFFECTIVEDATE>\n          <NARRATION>Synthetic &quot;entry 7&quot; &amp; &lt;reference&gt;</NARRATION>\n          <VOUCHERTYPENAME>Payment</VOUCHERTYPENAME>\n          <PARTYLEDGERNAME>Sundry Creditors A/c</PARTYLEDGERNAME>\n          <REMOTEID>pvs-stmt3-tx7</REMOTEID>\n          <GUID>pvs-stmt3-tx7</GUID>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>Sundry Creditors A/c</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>\n            <AMOUNT>-100.00</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n          <ALLLEDGERENTRIES.LIST>\n            <LEDGERNAME>QA Bank &amp; &lt;Current&gt;</LEDGERNAME>\n            <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>\n            <AMOUNT>100.00</AMOUNT>\n          </ALLLEDGERENTRIES.LIST>\n        </VOUCHER>\n      </TALLYMESSAGE>\n    </DATA>\n  </BODY>\n</ENVELOPE>"
+}

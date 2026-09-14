@@ -1,0 +1,55 @@
+# Python
+.venv/
+.venv-sec/
+venv/
+.pydeps/
+__pycache__/
+*.py[cod]
+
+# Local env / secrets
+.env
+.env.*
+!.env.example
+var/
+.serena/cache/
+
+# Local databases
+*.db
+pvs_bank.db
+
+# Project-local generated artifacts
+Tally_*.xml
+structured_ledger.json
+tally-bridge-app/PROBE_LAST_RESULT.txt
+
+# Existing local-only directories
+Backup/
+Docs/
+tests/
+# Keep implementation documentation and regression tests in version control.
+!/Docs/
+/Docs/*
+!/Docs/IMPLEMENTATION_PLAN.md
+!/Docs/DELIVERY_STATUS.md
+!/Docs/CODE_QUALITY_PLAN.md
+!/tests/
+!/tests/*.py
+!/Frontend/tests/
+!/Frontend/tests/*.js
+.pytest_cache/
+.ruff_cache/
+
+!/Docs/UI_DELIVERY.md
+!/Docs/SIMPLE_UI_PLAN.md
+!/Docs/QUALITY_RELEASE_PLAN.md
+
+!/Docs/BANK_REVIEW_AND_CAPACITY.md
+!/Docs/CONFIGURATION.md
+!/Docs/CODE_AUDIT_2026_09.md
+!/Docs/RELEASE_HARDENING.md
+!/Docs/OPENROUTER_TRIALS.md
+
+# Local tooling, test database sidecars and private extraction experiments
+.serena/
+:memory:*
+benchmarks/pdf_accuracy_20260914/

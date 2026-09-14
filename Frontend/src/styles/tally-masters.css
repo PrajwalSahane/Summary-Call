@@ -1,0 +1,67 @@
+.tally-record-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.tally-record-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    min-width: 0;
+}
+
+.tally-record-search:focus-within {
+    outline: 2px solid var(--indigo);
+    outline-offset: 2px;
+}
+
+.tally-record-search input {
+    min-width: 0;
+    flex: 1;
+}
+
+.tally-workspace .tally-data-table {
+    max-height: 65vh;
+    background: var(--surface);
+}
+
+.tally-workspace .tally-data-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+}
+
+.tally-workspace .tally-data-table th,
+.tally-workspace .tally-data-table td {
+    height: 44px;
+    vertical-align: middle;
+}
+
+.tally-workspace .tally-numeric-cell {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+    .tally-record-search {
+        flex-basis: 100%;
+        width: 100%;
+    }
+
+    .tally-record-toolbar > .btn {
+        flex: 1;
+    }
+
+    .tally-workspace .tally-data-table {
+        max-height: none;
+    }
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>
+      try {
+        var t = 'light';
+        if (localStorage.getItem('pvs_token')) {
+          var u = JSON.parse(localStorage.getItem('pvs_user') || 'null');
+          if (u && (u.theme_preference === 'dark' || u.theme_preference === 'light')) {
+            t = u.theme_preference;
+          }
+        } else {
+          t = localStorage.getItem('pvs_theme') || 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+        document.documentElement.style.colorScheme = t;
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.documentElement.style.colorScheme = 'light';
+      }
+    </script>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/godvalley.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="application-name" content="GodValley" />
+    <meta name="description" content="GodValley brings bank statements, invoices and Tally workflows into one accounting workspace." />
+    <title>GodValley — Accounting Automation</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

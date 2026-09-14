@@ -1,0 +1,89 @@
+.ledger-mapping-settings {
+    min-width: 0;
+}
+
+.ledger-mapping-settings > .workspace-help {
+    margin-bottom: 20px;
+    max-width: 70ch;
+}
+
+.ledger-mapping-company,
+.ledger-mapping-form > label {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--text-sm);
+    font-weight: 550;
+    color: var(--text-2);
+}
+
+.ledger-mapping-company {
+    max-width: 360px;
+    margin-bottom: 20px;
+}
+
+.ledger-mapping-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: end;
+    padding: 20px 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+}
+
+.ledger-mapping-form .form-control,
+.ledger-mapping-form .btn,
+.ledger-mapping-company .form-control {
+    min-height: 42px;
+}
+
+.ledger-mapping-empty {
+    padding: 24px 0;
+    color: var(--text-3);
+    line-height: 1.6;
+}
+
+.ledger-mapping-table {
+    min-width: 640px;
+}
+
+.ledger-mapping-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.ledger-mapping-table th:nth-child(3),
+.ledger-mapping-count,
+.ledger-mapping-table th:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+    .ledger-mapping-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ledger-mapping-form > .btn {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+}
+
+@media (max-width: 600px) {
+    .ledger-mapping-company {
+        max-width: none;
+    }
+
+    .ledger-mapping-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ledger-mapping-form > .btn {
+        width: 100%;
+    }
+}
