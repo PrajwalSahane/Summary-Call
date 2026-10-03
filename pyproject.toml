@@ -23,6 +23,14 @@ dependencies = [
     "razorpay>=2.0.1",
     "pyjwt>=2.10.0",
     "argon2-cffi>=23.1.0",
+    "pdfplumber==0.11.10",
+]
+
+[project.optional-dependencies]
+local-ocr = [
+    "rapidocr==3.9.2",
+    "onnxruntime==1.30.0",
+    "pypdfium2==5.13.0",
 ]
 
 [tool.uv.workspace]

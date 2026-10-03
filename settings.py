@@ -56,6 +56,19 @@ class Settings(BaseModel):
     DB_DISABLE_STATEMENT_CACHE: bool
     PDF_TEXT_EXTRACTION: Literal['auto', 'library', 'mistral']
     PDF_AUTO_AVG_CHARS_THRESHOLD: int = Field(ge=0)
+    BANK_EXTRACTION_STRATEGY: Literal['library_first', 'ai_only', 'recipe_first', 'config_first']
+    BANK_LOCAL_OCR_ENABLED: bool
+    BANK_LOCAL_TIMEOUT_SECONDS: int = Field(ge=1, le=600)
+    BANK_LOCAL_SLM_ENABLED: bool
+    BANK_LAYOUT_GUIDANCE_ENABLED: bool
+    BANK_LOCAL_SLM_URL: str = 'http://127.0.0.1:18081'
+    DOCUMENT_STORAGE_HEADROOM_BYTES: int = Field(ge=0)
+    EXTRACTION_DIAGNOSTICS_ENABLED: bool
+    EXTRACTION_DIAGNOSTICS_RETENTION_DAYS: int = Field(ge=1, le=3650)
+    EXTRACTION_DIAGNOSTICS_MAX_DOCUMENT_BYTES: int = Field(gt=0)
+    EXTRACTION_DIAGNOSTICS_MAX_ROOT_BYTES: int = Field(gt=0)
+    EXTRACTION_DIAGNOSTICS_MAX_PNG_SIDE: int = Field(ge=100, le=2000)
+    EXTRACTION_DIAGNOSTICS_RENDER_BUDGET_SECONDS: int = Field(gt=0, le=3600)
     GEMINI_BATCH_SIZE: int = Field(ge=1, le=16)
     GEMINI_BATCH_CONCURRENCY: int = Field(ge=1, le=32)
     GEMINI_REQUEST_TIMEOUT_SECONDS: int = Field(ge=30, le=300)
@@ -84,6 +97,13 @@ class Settings(BaseModel):
     def pool_bounds(self):
         if self.DB_POOL_MIN > self.DB_POOL_MAX:
             raise ValueError('DB_POOL_MIN must not exceed DB_POOL_MAX')
+        if self.BANK_LOCAL_SLM_ENABLED:
+            if self.BANK_LAYOUT_GUIDANCE_ENABLED:
+                raise ValueError('Select only one bank guidance provider')
+            from accounting.local_slm import validate_endpoint
+            validate_endpoint(self.BANK_LOCAL_SLM_URL)
+            if self.production:
+                raise ValueError('BANK_LOCAL_SLM_ENABLED is restricted to local evaluation')
         return self
 
     @property

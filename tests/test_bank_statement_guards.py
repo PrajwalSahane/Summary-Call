@@ -1,6 +1,7 @@
 """Statement-level operations must preserve pending and posted voucher evidence."""
 import pytest
 
+from accounting.bank_review import statement_snapshot
 from test_bank_review import bank_db as bank_db
 
 
@@ -15,7 +16,7 @@ async def test_pending_posting_blocks_statement_delete_revalidation_and_insertio
         await module.insert_manual_transaction(1)
     with pytest.raises(ValueError, match='pending posting'):
         await module.apply_statement_revalidation(1, bank_name='Changed', account_no='',
-            from_date='', to_date='', raw_json={}, validation_report={}, tx_updates=[])
+            from_date='', to_date='', raw_json={}, validation_report={}, tx_updates=[], expected_snapshot=statement_snapshot(await module.get_statement_by_id_with_company(1, 1)))
     async with pool.acquire() as conn:
         assert await conn.fetchval('SELECT COUNT(*) FROM transactions WHERE statement_id=1') == 120
         assert await conn.fetchval('SELECT COUNT(*) FROM statements WHERE id=1') == 1

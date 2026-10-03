@@ -1,6 +1,7 @@
 """Private batch processing shared by synchronous imports, jobs and held releases."""
 import asyncio
 import hashlib
+import logging
 import os
 from settings import get_settings
 import threading
@@ -11,13 +12,22 @@ import fitz
 from fastapi import HTTPException
 
 from accounting import entitlements as ent
+from accounting import extraction_diagnostics
 from accounting.imports import MAX_FILE_BYTES, MAX_RECORDS
+from accounting.storage import write_source
 from accounting.processing_errors import describe_failure, log_failure
 
 MAX_REQUEST_BYTES = 100 * 1024 * 1024
 SUPPORTED_SUFFIXES = frozenset(('.pdf', '.xlsx', '.xls', '.csv'))
 
 cancellation = ContextVar("processing_cancellation", default=None)
+
+
+async def _record_job_outcome(job_id, status, reason=None):
+    try:
+        await asyncio.to_thread(extraction_diagnostics.record_job_outcome, job_id, status, reason)
+    except Exception:
+        logging.getLogger(__name__).warning('processing_diagnostics_outcome_failed')
 
 
 def source_pages(raw, filename):
@@ -86,6 +96,7 @@ async def run(pool, job, extract):
         raise HTTPException(409, 'Only bank statement processing is available')
     stop = threading.Event()
     token = cancellation.set(stop)
+    durably_complete = False
     try:
         async with asyncio.timeout(30*60):
             payload = await extract()
@@ -93,6 +104,8 @@ async def run(pool, job, extract):
             if count > MAX_RECORDS:
                 raise HTTPException(413, 'Limit each import to 10,000 records')
             result = await ent.finish(pool, job['id'], payload, persist)
+            durably_complete = result.get('status') == 'complete'
+            await _record_job_outcome(job['id'], result.get('status', 'complete'), result.get('error_code'))
             if result['status'] == 'failed' and job['kind'] == 'bank':
                 cleanup_bank_sources(job['id'])
             return result
@@ -105,7 +118,13 @@ async def run(pool, job, extract):
         except Exception as status_error:
             log_failure(job, status_error, describe_failure(status_error), event='processing_failure_status_write_failed')
         log_failure(failed_job or job, exc, failure)
-        if job['kind'] == 'bank':
+        durable_state = (failed_job or job).get('state') if isinstance(failed_job or job, dict) else None
+        if durably_complete or durable_state == 'complete':
+            await _record_job_outcome(job['id'], 'complete')
+        else:
+            await _record_job_outcome(job['id'], 'cancelled' if isinstance(exc, asyncio.CancelledError) else 'failed',
+                                      failure.get('error_code'))
+        if job['kind'] == 'bank' and not durably_complete and durable_state != 'complete':
             try:
                 cleanup_bank_sources(job['id'])
             except OSError as cleanup_error:
@@ -137,7 +156,7 @@ async def extract_bank(files, company, bank_name, directory, extractor, parser, 
             import uuid
             stored = f'billing-{job_id}-{uuid.uuid4().hex}_{stored}'
             path = os.path.join(directory, stored)
-            await asyncio.to_thread(Path(path).write_bytes, raw)
+            await asyncio.to_thread(write_source, path, raw)
             if filename.lower().endswith('.pdf'):
                 payload = await extractor(path, bank_name, company, stored, job_id=job_id)
             else:

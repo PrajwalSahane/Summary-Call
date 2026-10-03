@@ -303,3 +303,28 @@ key **names**, validates the database address, and never connects to a database,
 OCR provider or payment service. Tests disable dotenv before application imports.
 For database coverage, explicitly set `ACCOUNTING_TEST_DATABASE_URL` to a disposable
 PostgreSQL database. Never point it at the application database.
+
+### Compact layout guidance (experimental, disabled)
+
+`BANK_LAYOUT_GUIDANCE_ENABLED=false` is the versioned default. When enabled under
+`library_first`, eligible digital failures get one compact structure request before
+native reassembly and the existing full-document AI fallback. The stage uses
+`BANK_AI_PROVIDER` and its existing model/key; no additional credential is needed.
+It cannot be combined with `BANK_LOCAL_SLM_ENABLED=true`, and `ai_only` bypasses it.
+
+Limits: four layouts, 24 KiB request envelope, 1,536 output tokens, at most one
+guidance API call with no automatic retry, 90 seconds for preparation/inference
+and 60 seconds for reassembly. Complete guided extraction with printed arithmetic
+conflicts goes to failed validation for review, with posting blocked; incomplete
+extraction still uses whole-document AI. Guidance usage remains charged in the totals even if full AI is
+subsequently required; unavailable counts remain null. Do not enable it as a
+verified coverage/cost improvement until the independent evaluation and live
+savings gates pass. See [implementation and evaluation](COMPACT_LAYOUT_GUIDANCE.md).
+
+### Saved pdfplumber configurations (default)
+
+`BANK_EXTRACTION_STRATEGY=config_first` saves validated literal library configurations
+in the existing company recipe registry and reuses them for matching layouts on later
+statements. The separate summary call stays; invalid configuration extraction falls
+back to the existing full-document AI route. The default is `config_first`; use `library_first` to roll back.
+See [workflow, activation and verification](SAVED_PDF_CONFIGURATIONS.md).

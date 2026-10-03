@@ -1,5 +1,7 @@
 """PDF extraction, overlap handling and saved ledger choices for bank imports."""
 import asyncio
+import logging
+from contextvars import ContextVar
 from typing import Awaitable, Callable, Optional, Tuple
 
 import fitz
@@ -10,8 +12,10 @@ from AI.ChatModeGeminiSummary import generate_summary as gemini_summary_extract
 from AI.library_pdf_markdown import extract_markdown_and_layout_via_library
 from AI.pdf_text_settings import get_pdf_text_extraction_mode, resolve_extraction_mode_for_pdf
 from AI.statement_math_validator import validate_and_autocorrect
-from accounting import entitlements
+from accounting import entitlements, extraction_diagnostics
+from accounting.local_recovery import extract_local_candidates
 from accounting.imports import ImportProblem
+from accounting.local_contract import _valid_local_candidate
 from Database.supabasedb import _get_pool as accounting_pool
 from settings import get_settings
 from AI import openrouter
@@ -27,13 +31,12 @@ def _extractor(*, summary=False):
     return gemini_summary_extract if summary else gemini_extract
 
 
-def _merge_genai_usage(acc: dict[str, int], part: dict[str, int]) -> None:
+def _merge_genai_usage(acc: dict[str, int | None], part: dict[str, int | None]) -> None:
     for k in ("prompt", "output", "thinking"):
-        acc[k] = acc.get(k, 0) + int(part.get(k) or 0)
+        acc[k] = None if acc.get(k, 0) is None or part.get(k, 0) is None else acc.get(k, 0) + int(part.get(k, 0))
 
 
 _VALID_VOUCHER_TYPES = ("Payment", "Receipt", "Contra", "Journal", "Sales", "Purchase")
-
 
 def _adapt_transaction(txn: dict) -> dict:
     """Map new schema (snake_case) → field names that db.py's create_statement expects.
@@ -71,7 +74,7 @@ def _adapt_transaction(txn: dict) -> dict:
     return {
         "Date":                  txn.get("date"),
         "Description":           txn.get("description"),
-        "Reference_Number":      None,
+        "Reference_Number":      txn.get("reference_number"),
         "Type":                  tx_kind,
         "Amount":                txn.get("amount") or 0,
         "Balance":               txn.get("balance"),
@@ -79,6 +82,10 @@ def _adapt_transaction(txn: dict) -> dict:
         "Confidence_Score":      0,
         "Clean_Entity_Name":     None,
         "pdf_page":              pdf_page,
+        **({'source_rects': txn['source_rects']} if txn.get('source_rects') else {}),
+        **({'source_reversal': txn['source_reversal']} if txn.get('source_reversal') else {}),
+        **({'references': txn['references']} if txn.get('references') else {}),
+        **({'source_order': txn['source_order']} if 'source_order' in txn else {}),
     }
 
 
@@ -221,7 +228,151 @@ def _split_pdf_into_page_bytes(file_path: str) -> list[bytes]:
     return page_bytes_list
 
 
-async def extract_from_saved_pdf(
+_diagnostic_bundle = ContextVar('statement_diagnostic_bundle', default=None)
+
+
+async def _diagnostic_call(function, *args):
+    try:
+        if (getattr(function, '__module__', None) == extraction_diagnostics.__name__
+                and function.__name__ in ('capture_source', 'finish_attempt')):
+            return await extraction_diagnostics.run_render(function.__name__, *args)
+        return await asyncio.to_thread(function, *args)
+    except Exception:
+        logging.getLogger(__name__).warning('extraction_diagnostics_failed operation=%s', getattr(function, '__name__', 'unknown'))
+        return None
+
+
+async def _try_local_statement(file_path: str) -> dict:
+    config = get_settings()
+    bundle = _diagnostic_bundle.get()
+
+    async def record_attempt(name, candidate, status, elapsed):
+        if bundle is not None:
+            await _diagnostic_call(extraction_diagnostics.finish_attempt, bundle, name, candidate, status, elapsed)
+
+    candidate = await extract_local_candidates(file_path, timeout=config.BANK_LOCAL_TIMEOUT_SECONDS,
+        allow_ocr=config.BANK_LOCAL_OCR_ENABLED,
+        trace_root=bundle / 'attempts' if bundle is not None else None,
+        on_attempt=record_attempt if bundle is not None else None,
+        slm_url=config.BANK_LOCAL_SLM_URL if config.BANK_LOCAL_SLM_ENABLED else None)
+    if config.BANK_LAYOUT_GUIDANCE_ENABLED:
+        from accounting.layout_guidance import assist_candidate
+        candidate = await assist_candidate(file_path, candidate,
+            trace_root=bundle / 'attempts' if bundle is not None else None,
+            on_attempt=record_attempt if bundle is not None else None)
+    return candidate
+
+
+async def extract_from_saved_pdf(file_path, bank_name, company_id, log_name, job_id=None):
+    bundle = await _diagnostic_call(extraction_diagnostics.create_bundle, file_path, job_id, company_id)
+    token = _diagnostic_bundle.set(bundle)
+    route, status, reason = 'undetermined', 'failed', 'processing_failed'
+    try:
+        if bundle is not None:
+            await _diagnostic_call(extraction_diagnostics.capture_source, bundle, file_path)
+        result = await _extract_pdf(file_path, bank_name, company_id, log_name, job_id=job_id)
+        route = result.get('_extraction_route', 'local' if result.get('validation_report', {}).get('extraction', {}).get('method') == 'local' else 'ai')
+        result.pop('_extraction_route', None)
+        status, reason = 'complete', None
+        return result
+    except ImportProblem:
+        route, status, reason = 'reject', 'rejected', 'unsupported_or_invalid_statement'
+        raise
+    except asyncio.CancelledError:
+        status, reason = 'cancelled', 'processing_cancelled'
+        raise
+    finally:
+        _diagnostic_bundle.reset(token)
+        if bundle is not None:
+            await _diagnostic_call(extraction_diagnostics.finish_bundle, bundle, route, status, reason)
+
+
+async def _extract_pdf(file_path, bank_name, company_id, log_name, job_id=None):
+    guidance = None
+    recipe_info = None
+    strategy = get_settings().BANK_EXTRACTION_STRATEGY
+    if strategy in ('library_first', 'recipe_first', 'config_first'):
+        if job_id is not None:
+            await entitlements.job_progress(await accounting_pool(), job_id, 12, 'Reading statement…')
+        if strategy in ('recipe_first', 'config_first'):
+            if strategy == 'config_first':
+                from accounting.config_extraction import extract
+            else:
+                from accounting.recipe_extraction import extract
+            bundle = _diagnostic_bundle.get()
+            candidate = await extract(file_path, company_id, pool=await accounting_pool(),
+                                      trace_root=bundle / 'attempts' / 'recipe' if bundle else None, job_id=job_id)
+            recipe_info = candidate['recipe_extraction']
+        else:
+            candidate = await _try_local_statement(file_path)
+        if bundle := _diagnostic_bundle.get():
+            await _diagnostic_call(extraction_diagnostics.record_recovery, bundle, candidate)
+        if not isinstance(candidate, dict):
+            candidate = {'accepted': False, 'reasons': ['invalid_local_result']}
+        guidance = candidate.get('guidance')
+        if candidate.get('unsupported') is True and any(reason in candidate.get('reasons', []) for reason in ('unsupported_multiple_accounts', 'unsupported_currency', 'unsupported_credit_card')):
+            raise ImportProblem('Upload one INR savings, current or overdraft account per statement. Separate accounts or currencies, and use a bank statement rather than a credit-card statement.')
+        if candidate.get('accepted') and not _valid_local_candidate(candidate):
+            candidate = {'accepted': False, 'reasons': ['invalid_local_result']}
+        review_required = candidate.get('review_required') is True and _valid_local_candidate(candidate, for_review=True)
+        if candidate.get('accepted') or review_required:
+            txns = [_adapt_transaction(row) for row in candidate['transactions']]
+            summary = candidate.get('summary', {})
+            printed_summary = candidate.get('summary_evidence', {}).get('printed_summary')
+            validation = validate_and_autocorrect(txns, summary, enable_autocorrect=False,
+                                                  printed_summary=printed_summary, source_activities=candidate.get('source_activities', []))
+            txns = validation['transactions']
+            report = validation['report']
+            if (report['status'] == 'FAILED' and not review_required) or (review_required and report['status'] != 'FAILED'):
+                candidate = {'accepted': False, 'reasons': ['local_validation_failed']}
+                review_required = False
+        if candidate.get('accepted') or review_required:
+            report['extraction'] = {'method': 'local', 'pages': candidate.get('pages', []),
+                                    'page_count': candidate['page_count'], 'ocr_page_count': candidate.get('ocr_page_count', 0),
+                                    'missing_metadata': candidate.get('missing_metadata', []),
+                                    'summary_evidence': candidate.get('summary_evidence', {}),
+                                    'source_activities': candidate.get('source_activities', []),
+                                    'diagnostics': candidate.get('diagnostics', {})}
+            if review_required:
+                report['extraction'].update(review_required=True, reasons=candidate['reasons'])
+                print('[Upload] Guided extraction requires review; skipping full-document AI: ' + ','.join(candidate['reasons']))
+            if guidance is not None:
+                report['extraction']['guidance'] = guidance
+            if recipe_info is not None:
+                report['extraction']['recipe'] = recipe_info
+                report['checks']['recipe_evidence'] = {'ok': not recipe_info['blockers'], 'reasons': recipe_info['blockers']}
+                if recipe_info['blockers']:
+                    report['status'] = 'FAILED'
+            await apply_saved_ledger_mappings(txns, company_id)
+            if job_id is not None:
+                await entitlements.job_progress(await accounting_pool(), job_id, 97, 'Finishing up…')
+            meta = candidate.get('meta', {})
+            extracted = {'Account_Number': meta.get('account_number', ''),
+                         'Account_Branch': meta.get('bank_name') or bank_name,
+                         'Account_Holder': meta.get('account_holder', ''),
+                         'Branch': meta.get('branch', ''), 'IFSC': meta.get('ifsc', ''), 'Currency': meta.get('currency', ''),
+                         'Statement_from_date': summary.get('statement_start_date') or '',
+                         'Statement_to_date': summary.get('statement_end_date') or '',
+                         'statement': txns, 'validation': report}
+            return {'extracted': extracted, 'transactions': txns, 'validation_report': report,
+                    **({'_extraction_route': candidate['selected_strategy']} if candidate.get('selected_strategy') in ('local_slm', 'layout_guidance', 'recipe_first', 'config_first') else {}),
+                    'ocr_page_count': candidate.get('ocr_page_count', 0),
+                    'genai_usage': recipe_info['tokens'] if recipe_info is not None else guidance['tokens'] if guidance is not None else {'prompt': 0, 'output': 0, 'thinking': 0}, 'odl_layout': None}
+        print('[Upload] Local extraction requires fallback: ' + ','.join(candidate.get('reasons', [])))
+    if strategy == 'recipe_first':
+        raise ImportProblem('The local statement evidence needs review. Full-document AI is disabled for this route.')
+    # Whole-document fallback keeps the existing overlap/page ownership contract.
+    result = await _extract_from_ai(file_path, bank_name, company_id, log_name, job_id=job_id)
+    if recipe_info is not None:
+        _merge_genai_usage(result['genai_usage'], recipe_info['tokens'])
+        result['validation_report'].setdefault('extraction', {})['config_attempt'] = recipe_info
+    if guidance is not None:
+        _merge_genai_usage(result['genai_usage'], guidance['tokens'])
+        result['validation_report'].setdefault('extraction', {})['guidance'] = guidance
+    return result
+
+
+async def _extract_from_ai(
     file_path: str,
     bank_name: str,
     company_id: int,
@@ -280,6 +431,10 @@ async def extract_from_saved_pdf(
         ocr_page_count = total_pages
         print(f"[Upload] OCR done — {total_pages} page(s)")
         await _job(40, "Scan complete…")
+
+    if bundle := _diagnostic_bundle.get():
+        await _diagnostic_call(extraction_diagnostics.capture_ai, bundle, markdowns, odl_layout,
+                               'opendataloader' if extraction_mode == 'library' else 'mistral_ocr')
 
     genai_usage: dict = {"prompt": 0, "output": 0, "thinking": 0}
 

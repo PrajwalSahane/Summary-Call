@@ -164,12 +164,12 @@ def sheets(raw, filename):
 
 ALIASES = {
     'date': ('date', 'transactiondate', 'txndate', 'valuedate', 'postingdate'),
-    'description': ('description', 'narration', 'particulars', 'transactiondetails', 'details', 'remarks'),
-    'debit': ('debit', 'debitamount', 'withdrawal', 'withdrawals', 'withdrawalamount', 'paidout', 'withdrawalamtdr'),
-    'credit': ('credit', 'creditamount', 'deposit', 'deposits', 'depositamount', 'paidin', 'depositamtcr'),
+    'description': ('description', 'narration', 'particulars', 'transactiondetails', 'details', 'remarks', 'memo', 'memodetails'),
+    'debit': ('debit', 'debitamount', 'withdrawal', 'withdrawals', 'withdrawalamount', 'paidout', 'withdrawalamtdr', 'outgoing', 'moneyout'),
+    'credit': ('credit', 'creditamount', 'deposit', 'deposits', 'depositamount', 'paidin', 'depositamtcr', 'incoming', 'moneyin'),
     'amount': ('amount', 'transactionamount'),
     'direction': ('type', 'direction', 'drcr', 'debitcredit', 'crdr'),
-    'balance': ('balance', 'closingbalance', 'runningbalance', 'balanceinr'),
+    'balance': ('balance', 'closingbalance', 'runningbalance', 'balanceinr', 'ledgerbalance', 'availablebalance'),
     'reference': ('reference', 'referenceno', 'referencenumber', 'chequeno', 'chqrefno', 'utr'),
 }
 

@@ -117,6 +117,8 @@ def create_router(get_caller, require_firm, require_statement, get_pool):
         try:
             return await bank_review.mutate(await get_pool(), require_firm(info), info['user_id'],
                 req.revisions, patch, delete=delete)
+        except bank_review.ValidationConflict as exc:
+            raise HTTPException(409, exc.detail) from exc
         except bank_review.ReviewConflict as exc:
             raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:
@@ -137,6 +139,8 @@ def create_router(get_caller, require_firm, require_statement, get_pool):
         try:
             return await bank_posting.prepare(await get_pool(), require_firm(info), info['user_id'],
                 statement_id, req.revisions, req.company, req.tally_url, req.xml)
+        except bank_review.ValidationConflict as exc:
+            raise HTTPException(409, exc.detail) from exc
         except bank_posting.PostingConflict as exc:
             raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:

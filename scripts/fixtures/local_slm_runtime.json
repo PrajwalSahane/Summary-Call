@@ -1,0 +1,14 @@
+{
+  "model": "Spark-X2.5-4B-Q4_K_M",
+  "model_revision": "902d865994943ab9235670e24f01846ee06091f2",
+  "model_license": "Apache-2.0",
+  "model_url": "https://huggingface.co/XHToken/Spark-X2.5-4B-GGUF/resolve/902d865994943ab9235670e24f01846ee06091f2/Spark-X2.5-4B-Q4_K_M.gguf",
+  "model_sha256": "adfcfa19a4ed6a5985da8bf565fe15f8e1a7e131d79bae2d19d48d1c40109428",
+  "runtime_version": "v0.4.1",
+  "runtime_build": "b10964",
+  "runtime_license": "MIT",
+  "runtime_url": "https://github.com/ggml-org/llama.cpp/releases/download/b10964/llama-b10964-bin-ubuntu-vulkan-x64.tar.gz",
+  "runtime_sha256": "55d1e58e14c11eedea090bf088fdeefbfe7b4b09ee03bf6dba9834651769afcf",
+  "runtime_commit": "b29c606e28a01b1bc8c1351026a0fa6e616bf6c4",
+  "runtime_tag_object": "29aaf1c27faa48292357cea2120d94114a545006"
+}

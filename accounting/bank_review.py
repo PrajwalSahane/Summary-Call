@@ -1,14 +1,54 @@
 """Bounded bank review reads and atomic, revision-checked transaction edits."""
 import json
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pydantic_core import to_jsonable_python
 
 from accounting.imports import iso_date
+from AI.statement_math_validator import VALIDATOR_VERSION
 
 
 class ReviewConflict(ValueError):
     pass
+
+
+class ValidationConflict(ReviewConflict):
+    def __init__(self, code='validation_required'):
+        message = ('Resolve the statement discrepancies before verifying or posting entries.'
+                   if code == 'validation_failed' else 'Recheck statement balances before verifying or posting entries.')
+        super().__init__(message)
+        self.detail = {'code': code, 'message': message, 'action': 'revalidate'}
+
+
+def require_current_validation(statement):
+    report = statement.get('validation_report_json') or {}
+    if isinstance(report, str):
+        try:
+            report = json.loads(report)
+        except ValueError:
+            report = {}
+    if (not isinstance(report, dict) or report.get('validator_version') != VALIDATOR_VERSION
+            or statement.get('validation_status') not in ('PARTIAL', 'PASSED OK', 'RECONCILED', 'FAILED')):
+        raise ValidationConflict()
+    if report.get('status') != statement.get('validation_status'):
+        raise ValidationConflict()
+    if report.get('extraction', {}).get('recipe', {}).get('blockers'):
+        raise ValidationConflict('validation_failed')
+    if report['status'] == 'FAILED' or any(isinstance(check, dict) and check.get('ok') is False
+                                          for check in report.get('checks', {}).values()):
+        raise ValidationConflict('validation_failed')
+
+
+def statement_snapshot(statement):
+    result = {key: statement.get(key) for key in
+              ('bank_name', 'account_no', 'from_date', 'to_date', 'validation_status', 'validation_report_json')}
+    if isinstance(result['validation_report_json'], str):
+        result['validation_report_json'] = json.loads(result['validation_report_json'])
+    return result
+
+
+async def invalidate_validation(conn, statements):
+    await conn.execute("UPDATE statements SET validation_status='STALE' WHERE id=ANY($1::int[])", list(statements))
 
 
 async def initialize(pool):
@@ -29,6 +69,9 @@ async def initialize(pool):
             CREATE INDEX IF NOT EXISTS bank_review_events_statement
                 ON bank_review_events(firm_id, statement_id, id);
         ''')
+        if not await conn.fetchval("SELECT 1 FROM bank_migrations WHERE version='003'"):
+            await conn.execute('ALTER TABLE bank_review_events ALTER COLUMN transaction_id DROP NOT NULL')
+            await conn.execute("INSERT INTO bank_migrations(version,details) VALUES('003','{\"audit\":\"Statement-level review events\"}')")
     from accounting.bank_posting import initialize as initialize_posting
     await initialize_posting(pool)
 
@@ -56,6 +99,100 @@ def transaction_direction(row):
         return direction
     return {'Payment': 'Withdrawal', 'Receipt': 'Deposit',
         'Contra Withdrawal': 'Withdrawal', 'Contra Deposit': 'Deposit'}.get(row.get('tx_type'))
+
+
+def printed_statement_summary(report):
+    """Read printed values, including reports saved before reversal totals were separated."""
+    if 'normalized_summary' in report or report.get('checks', {}).get('summary_basis') == 'printed_source':
+        return report.get('extracted_summary', {})
+    evidence = report.get('extraction', {}).get('summary_evidence', {})
+    return evidence.get('printed_summary') or report.get('extracted_summary', {})
+
+
+def revalidate_transactions(rows, summary, original_rows, previous_report):
+    """Only reuse signed-column evidence when the complete financial sequence is unchanged."""
+    from AI.statement_math_validator import validate_and_autocorrect
+    from accounting.local_statement import _canonical_summary
+
+    extraction = previous_report.get('extraction', {})
+    has_reversals = (
+        extraction.get('summary_evidence', {}).get('normalization') == 'signed_column_reversals'
+        or (isinstance(original_rows, list)
+            and any(isinstance(row, dict) and row.get('source_reversal') for row in original_rows))
+    )
+    printed = None
+    evidence_matches = False
+    if has_reversals:
+        def signature(row):
+            amount = Decimal(str(row['Amount']))
+            balance = None if row.get('Balance') is None else Decimal(str(row['Balance']))
+            if not amount.is_finite() or (balance is not None and not balance.is_finite()):
+                raise ValueError('Non-finite source value')
+            return iso_date(row['Date']), amount, balance, row['Type'], row.get('pdf_page')
+
+        try:
+            evidence_matches = (
+                extraction.get('method') == 'local'
+                and isinstance(original_rows, list)
+                and len(rows) == len(original_rows)
+                and any(row.get('source_reversal') for row in original_rows)
+                and all(signature(current) == signature(original)
+                        for current, original in zip(rows, original_rows))
+            )
+            if evidence_matches:
+                source_rows = [
+                    {'amount': Decimal(str(row['Amount'])), 'balance': row.get('Balance'),
+                     'direction': row['Type'], 'source_reversal': row.get('source_reversal')}
+                    for row in original_rows
+                ]
+                printed = summary
+                summary = _canonical_summary(source_rows, {
+                    key: Decimal(str(value)) if value is not None and key != 'transaction_count' else value
+                    for key, value in summary.items()
+                })
+        except (KeyError, TypeError, ValueError, InvalidOperation, AttributeError):
+            evidence_matches = False
+            printed = None
+
+    activities = extraction.get('source_activities', [])
+    activity_evidence_matches = True
+    if activities:
+        def financial(row):
+            return (row.get('Date'), Decimal(str(row.get('Amount'))), row.get('Type'),
+                    None if row.get('Balance') is None else Decimal(str(row['Balance'])))
+        try:
+            activity_evidence_matches = (isinstance(original_rows, list) and len(rows) == len(original_rows)
+                and all(financial(current) == financial(original) for current, original in zip(rows, original_rows)))
+            if activity_evidence_matches:
+                rows = [{**row, 'source_order': original['source_order']} for row, original in zip(rows, original_rows)]
+        except (KeyError, TypeError, ValueError, InvalidOperation):
+            activity_evidence_matches = False
+    result = validate_and_autocorrect(rows, summary, enable_autocorrect=False, printed_summary=printed,
+        source_activities=activities if activity_evidence_matches else ())
+    report = result['report']
+    if not activity_evidence_matches:
+        report['status'] = 'FAILED'
+        report['checks']['source_activities'] = {'ok': False, 'reason': 'source_activity_evidence_changed'}
+    report['checks'].setdefault('summary_basis', 'printed_source')
+    if extraction:
+        report['extraction'] = extraction
+        blockers = extraction.get('recipe', {}).get('blockers', [])
+        if blockers:
+            report['status'] = 'FAILED'
+            report['checks']['recipe_evidence'] = {'ok': False, 'reasons': blockers}
+    report['source_summary'] = previous_report.get('source_summary', printed_statement_summary(previous_report))
+    if previous_report.get('corrections'):
+        report['historical_corrections'] = previous_report['corrections']
+    elif previous_report.get('historical_corrections'):
+        report['historical_corrections'] = previous_report['historical_corrections']
+    if has_reversals:
+        report['checks']['source_reversals'] = {'ok': bool(evidence_matches)}
+        if not evidence_matches:
+            report['status'] = 'FAILED'
+            report['checks']['source_reversals']['reason'] = 'source_reversal_evidence_changed'
+            for row in result['transactions']:
+                row['Math_Mismatch_Flag'] = 1
+    return result
 
 
 async def listing(pool, firm, statement, *, page=1, page_size=50, search='', status='',
@@ -166,8 +303,12 @@ async def mutate(pool, firm, user, revisions, patch=None, *, delete=False):
         async with conn.transaction():
             statements = await conn.fetch('''SELECT DISTINCT t.statement_id FROM transactions t
                 JOIN companies c ON c.id=t.company_id WHERE t.id=ANY($1::int[]) AND c.firm_id=$2''', ids, firm)
-            await conn.fetch('''SELECT id FROM statements WHERE id=ANY($1::int[]) ORDER BY id FOR UPDATE''',
+            locked_statements = await conn.fetch('''SELECT id,validation_status,validation_report_json FROM statements
+                WHERE id=ANY($1::int[]) ORDER BY id FOR UPDATE''',
                 [row['statement_id'] for row in statements])
+            if patch.get('is_saved') == 1:
+                for statement in locked_statements:
+                    require_current_validation(statement)
             existing = await conn.fetch('''SELECT t.* FROM transactions t JOIN companies c ON c.id=t.company_id
                 WHERE t.id=ANY($1::int[]) AND c.firm_id=$2 ORDER BY t.id FOR UPDATE OF t''', ids, firm)
             if len(existing) != len(ids):
@@ -180,11 +321,14 @@ async def mutate(pool, firm, user, revisions, patch=None, *, delete=False):
                 if row['posting_batch_id']:
                     raise ReviewConflict('This entry has a pending posting. Recover its result before editing.')
                 if patch.get('is_saved') == 1:
-                    if any(key in patch and patch[key] != row[key] for key in ('amount', 'balance', 'direction')):
+                    if any(key in patch and patch[key] != row[key] for key in ('amount', 'balance', 'direction', 'tx_date')):
                         raise ValueError('Save changes to amounts or direction and recheck balances before verification')
                     verified_row({**dict(row), **patch})
             math_changed = [row['id'] for row in existing
-                if any(key in patch and patch[key] != row[key] for key in ('amount', 'balance', 'direction'))]
+                if any(key in patch and patch[key] != row[key] for key in ('amount', 'balance', 'direction', 'tx_date'))]
+            affected = {row['statement_id'] for row in existing if delete or row['id'] in math_changed}
+            if affected:
+                await invalidate_validation(conn, affected)
             if delete:
                 updated = []
                 await conn.execute('DELETE FROM transactions WHERE id=ANY($1::int[])', ids)

@@ -99,4 +99,4 @@ async def test_request_record_limit_stops_later_matching_and_cleans_sources(tmp_
                                       AsyncMock(), parser, match, 'synthetic-job')
     assert error.value.status_code == 413
     assert match.await_count == 1
-    assert list(tmp_path.iterdir()) == []
+    assert [path.name for path in tmp_path.iterdir()] == ['.storage.lock']

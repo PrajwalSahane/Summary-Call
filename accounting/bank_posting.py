@@ -118,7 +118,7 @@ def validate_xml(xml, company, statement, rows):
 
 
 async def prepare(pool, firm, user, statement, revisions, company, tally_url, xml):
-    from accounting.bank_review import verified_row
+    from accounting.bank_review import verified_row, require_current_validation
 
     if not revisions or len(revisions) > 5000 or any(key < 1 or value < 1 for key, value in revisions.items()):
         raise ValueError('Select between 1 and 5,000 transactions with valid revisions')
@@ -133,10 +133,11 @@ async def prepare(pool, firm, user, statement, revisions, company, tally_url, xm
     ids = sorted(revisions)
     async with pool.acquire() as conn:
         async with conn.transaction():
-            linked = await conn.fetchrow('''SELECT s.company_id,c.tally_company_name FROM statements s
+            linked = await conn.fetchrow('''SELECT s.company_id,s.validation_status,s.validation_report_json,c.tally_company_name FROM statements s
                 JOIN companies c ON c.id=s.company_id WHERE s.id=$1 AND c.firm_id=$2 FOR UPDATE OF s FOR SHARE OF c''', statement, firm)
             if not linked or (linked['tally_company_name'] or '').strip() != company:
                 raise PostingConflict('Select the Tally company linked to this statement')
+            require_current_validation(linked)
             rows = await conn.fetch('''SELECT * FROM transactions WHERE id=ANY($1::int[])
                 AND statement_id=$2 AND company_id=$3 ORDER BY id FOR UPDATE''', ids, statement, linked['company_id'])
             if len(rows) != len(ids):

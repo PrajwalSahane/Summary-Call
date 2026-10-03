@@ -261,7 +261,9 @@ def test_gemini_client_is_lazy_shared_and_has_bounded_sdk_retries(monkeypatch):
         assert len(calls) == 1
         assert calls[0]['http_options'].retry_options.attempts == 1
         assert calls[0]['http_options'].timeout == 300000
-        assert gemini_client.usage_from_response(SimpleNamespace()) == {'prompt': 0, 'output': 0, 'thinking': 0}
+        assert gemini_client.usage_from_response(SimpleNamespace()) == {'prompt': None, 'output': None, 'thinking': None}
+        response = SimpleNamespace(usage_metadata=SimpleNamespace(prompt_token_count=10, candidates_token_count=2))
+        assert gemini_client.usage_from_response(response) == {'prompt': 10, 'output': 2, 'thinking': 0}
     finally:
         gemini_client.get_client.cache_clear()
 

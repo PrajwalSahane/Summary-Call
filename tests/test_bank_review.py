@@ -40,7 +40,7 @@ def test_bank_verification_requires_an_unambiguous_debit_or_credit():
 async def bank_db(monkeypatch):
     uri = os.environ.get('ACCOUNTING_TEST_DATABASE_URL')
     if not uri: pytest.skip('Disposable PostgreSQL URL not supplied')
-    monkeypatch.setitem(sys.modules, 'dotenv', SimpleNamespace(load_dotenv=lambda: None))
+    monkeypatch.setitem(sys.modules, 'dotenv', SimpleNamespace(load_dotenv=lambda *args, **kwargs: None))
     schema = 'bank_' + uuid.uuid4().hex
     admin = await asyncpg.connect(uri)
     await admin.execute(f'CREATE SCHEMA {schema}')
@@ -60,9 +60,16 @@ async def bank_db(monkeypatch):
                 INSERT INTO statements(id,company_id,file_name) VALUES(1,1,'qa.csv'),(2,2,'other.csv');
                 INSERT INTO transactions(id,statement_id,company_id,firm_id,tx_date,narration,ledger,tx_type,direction,amount,balance,line_sort)
                     SELECT n,1,1,1,CASE WHEN n%2=0 THEN '02/04/2026' ELSE '2026-04-01' END,
-                        'Entry '||n,'Supplier','Payment','Withdrawal',n,10000-n,n FROM generate_series(1,120) n;
+                        'Entry '||n,'Supplier','Payment','Withdrawal',n,10000-(n*(n+1)/2),n FROM generate_series(1,120) n;
                 INSERT INTO transactions(id,statement_id,company_id,firm_id,tx_date,ledger,amount)
                     VALUES(121,2,2,2,'2026-04-01','Other firm',20);""")
+            for table in ('firms', 'users', 'statements', 'transactions'):
+                await conn.execute(f"SELECT setval(pg_get_serial_sequence('{table}','id'), (SELECT MAX(id) FROM {table}))")
+            from AI.statement_math_validator import validate_and_autocorrect
+            rows = [dict(row) for row in await conn.fetch('SELECT * FROM transactions WHERE statement_id=1 ORDER BY id')]
+            report = validate_and_autocorrect(rows, {'opening_balance': 10000, 'closing_balance': 2740, 'transaction_count': 120})['report']
+            assert report['status'] == 'PASSED OK'
+            await conn.execute('UPDATE statements SET validation_status=$1, validation_report_json=$2 WHERE id=1', report['status'], json.dumps(report, default=str))
         yield pool, module
     finally:
         await pool.close()
@@ -190,7 +197,8 @@ async def test_revalidation_cannot_overwrite_newer_edits_or_source_evidence(bank
     updates = [{'id': row['id'], 'revision': row['revision'], 'math_mismatch_flag': 0,
                 'amount': 999, 'tx_type': 'Receipt', 'direction': 'Deposit'} for row in rows]
     kwargs = dict(bank_name='QA bank', account_no='0000', from_date='2026-04-01',
-                  to_date='2026-04-30', raw_json={}, validation_report={}, tx_updates=updates)
+                  to_date='2026-04-30', raw_json={}, validation_report={}, tx_updates=updates,
+                  expected_snapshot=bank_review.statement_snapshot(await module.get_statement_by_id_with_company(1, 1)))
     await bank_review.mutate(pool, 1, 1, {1: 1}, {'ledger': 'Latest ledger'})
     with pytest.raises(ValueError, match='changed during validation'):
         await module.apply_statement_revalidation(1, **kwargs)
@@ -209,5 +217,5 @@ async def test_amount_edits_require_revalidation_before_verification(bank_db):
     result = await bank_review.mutate(pool, 1, 1, {1: 1}, {'amount': 500})
     assert result['items'][0]['is_saved'] == 0
     assert result['items'][0]['revision'] == 2
-    with pytest.raises(ValueError, match='discrepancy'):
+    with pytest.raises(bank_review.ValidationConflict):
         await bank_review.mutate(pool, 1, 1, {1: 2}, {'is_saved': 1})

@@ -10,6 +10,7 @@ from accounting.imports import ImportProblem
 
 @pytest.fixture
 def pipeline(monkeypatch):
+    monkeypatch.setenv('BANK_EXTRACTION_STRATEGY', 'ai_only')
     monkeypatch.setenv('BANK_AI_PROVIDER', 'gemini')
     monkeypatch.setenv('OPENROUTER_API_KEY', 'synthetic-never-use')
     monkeypatch.setenv('OPENROUTER_MODEL', 'synthetic-model')

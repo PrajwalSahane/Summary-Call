@@ -13,7 +13,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, StringConstraints
 from typing import Annotated, List, Literal, Optional
 from AI.pdf_transaction_highlight import find_highlight_rects_normalized
-from AI.statement_math_validator import validate_and_autocorrect
 from date_norm import year_month_key_from_tx_date
 from accounting import bank_review
 from accounting.bank_api import BankFields, ExactMoney, create_router as bank_review_router
@@ -21,7 +20,7 @@ import asyncio
 import os
 import json
 import db as database
-from accounting import entitlements, processing
+from accounting import entitlements, processing, storage
 import billing_service
 import security
 import hmac
@@ -237,8 +236,10 @@ class StatementRevalidateRequest(BaseModel):
     to_date: Optional[str] = None
     opening_balance: ExactMoney | None = Field(default=None, max_digits=18, decimal_places=2)
     closing_balance: ExactMoney | None = Field(default=None, max_digits=18, decimal_places=2)
-    total_debits: ExactMoney | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
-    total_credits: ExactMoney | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
+    total_debits: ExactMoney | None = Field(default=None, max_digits=18, decimal_places=2)
+    total_credits: ExactMoney | None = Field(default=None, max_digits=18, decimal_places=2)
+    transaction_count: int | None = Field(default=None, strict=True, ge=0, le=1000000000)
+    count_change_reason: str | None = Field(default=None, max_length=500)
 
 class TallySyncRequest(BaseModel):
     statement_id: int
@@ -711,6 +712,8 @@ async def remove_company(company_id: int, authorization: Optional[str] = Header(
         await database.delete_company(company_id)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
+    from accounting.extraction_diagnostics import delete_company
+    await asyncio.to_thread(delete_company, company_id)
     return JSONResponse(content={"message": "Company deleted"})
 
 
@@ -780,6 +783,10 @@ async def _start_bank_batch(company_id, bank_name, files, authorization, request
     contents, size, pages = await processing.read_files(files)
     if any(os.path.splitext(name)[1].lower() not in ('.pdf', '.xlsx', '.xls', '.csv') for name, _ in contents):
         raise HTTPException(422, 'Unsupported bank statement format')
+    try:
+        await asyncio.to_thread(storage.ensure_capacity, DOCS_DIR, size)
+    except storage.StorageUnavailable as exc:
+        raise HTTPException(503, detail={'code': 'storage_unavailable', 'message': str(exc)}) from None
     pool = await accounting_pool()
     job, fresh = await entitlements.admit(pool, _require_firm(info), info['user_id'], company_id,
         request_key, processing.source_fingerprint(contents, [company_id, bank_name]), 'bank', pages, size)
@@ -832,10 +839,14 @@ async def statement_processing_status(
 async def remove_statement(stmt_id: int, authorization: Optional[str] = Header(None)):
     info = await _get_caller_info(authorization)
     await _require_statement_owned(info, stmt_id)
+    source = await database.get_statement_by_id_for_firm(stmt_id, info['firm_id'])
     try:
         await database.delete_statement(stmt_id)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
+    if source:
+        from accounting.extraction_diagnostics import delete_source
+        await asyncio.to_thread(delete_source, source.get('file_name') or '')
     return JSONResponse(content={"message": "Statement deleted"})
 
 
@@ -1004,6 +1015,8 @@ async def _apply_bank_change(info, revisions, patch=None, *, delete=False):
     try:
         return await bank_review.mutate(await accounting_pool(), _require_firm(info),
             info['user_id'], revisions, patch, delete=delete)
+    except bank_review.ValidationConflict as exc:
+        raise HTTPException(409, exc.detail) from exc
     except bank_review.ReviewConflict as exc:
         raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:
@@ -1059,7 +1072,11 @@ async def revalidate_statement(
 
     raw = _parse_json_field(stmt.get("raw_json"))
     prev_report = _parse_json_field(stmt.get("validation_report_json"))
-    prev_extracted = prev_report.get("extracted_summary", {}) if isinstance(prev_report, dict) else {}
+    prev_extracted = bank_review.printed_statement_summary(prev_report)
+    count = req.transaction_count if 'transaction_count' in req.model_fields_set else prev_extracted.get('transaction_count')
+    count_reason = (req.count_change_reason or '').strip()
+    if count != prev_extracted.get('transaction_count') and prev_extracted.get('transaction_count') is not None and not count_reason:
+        raise HTTPException(422, 'Explain why the printed transaction count is being corrected or cleared.')
 
     bank_name = (req.bank_name if req.bank_name is not None else stmt.get("bank_name") or "").strip()
     account_no = (req.account_no if req.account_no is not None else stmt.get("account_no") or "").strip()
@@ -1071,7 +1088,8 @@ async def revalidate_statement(
         "closing_balance": req.closing_balance if req.closing_balance is not None else prev_extracted.get("closing_balance"),
         "total_debits": req.total_debits if req.total_debits is not None else prev_extracted.get("total_debits"),
         "total_credits": req.total_credits if req.total_credits is not None else prev_extracted.get("total_credits"),
-        "transaction_count": len(txns),
+        "transaction_count": count,
+        **{key: prev_extracted[key] for key in ('debit_count', 'credit_count') if key in prev_extracted},
     }
 
     validator_rows = []
@@ -1090,12 +1108,13 @@ async def revalidate_statement(
                 "Balance": t.get("balance"),
                 "Type": type_hint,
                 "Suggested_VoucherType": suggested,
+                "pdf_page": t.get("pdf_page"),
             }
         )
 
     # User-driven edits in Review must remain authoritative: validate and flag,
     # but do not auto-correct transaction amount/type during revalidation.
-    validation = validate_and_autocorrect(validator_rows, summary, enable_autocorrect=False)
+    validation = bank_review.revalidate_transactions(validator_rows, summary, raw.get("statement"), prev_report)
     corrected = validation["transactions"]
     report = validation["report"]
 
@@ -1134,6 +1153,9 @@ async def revalidate_statement(
             raw_json=raw,
             validation_report=report,
             tx_updates=tx_updates,
+            expected_snapshot=bank_review.statement_snapshot(stmt),
+            audit_details={'before': prev_extracted, 'after': summary, 'reason': count_reason}
+                if summary != prev_extracted else None,
             firm_id=info["firm_id"],
             user_id=info["user_id"],
         )

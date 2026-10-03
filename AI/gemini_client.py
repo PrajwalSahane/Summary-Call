@@ -54,5 +54,10 @@ def get_client():
 
 def usage_from_response(response):
     usage = getattr(response, 'usage_metadata', None)
-    return {key: int(getattr(usage, field, None) or 0) for key, field in (
-        ('prompt', 'prompt_token_count'), ('output', 'candidates_token_count'), ('thinking', 'thoughts_token_count'))}
+    result = {}
+    for key, field in (('prompt', 'prompt_token_count'), ('output', 'candidates_token_count'), ('thinking', 'thoughts_token_count')):
+        value = getattr(usage, field, None)
+        if key == 'thinking' and usage is not None and value is None:
+            value = 0
+        result[key] = value if type(value) is int and value >= 0 else None
+    return result

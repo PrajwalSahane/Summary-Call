@@ -22,6 +22,7 @@ import { useToast, useTally } from '../contexts'
 import { bankReviewApi, entityLedgerApi, statementsApi, tallyMastersApi, txApi } from '../api'
 import { bankPostingCompanyError, eligibleBankRows, submitBankPosting } from '../utils/bankPosting'
 import { moneyCents, moneyText, positiveAmount } from '../utils/money'
+import { hasSignedReversals, printedStatementSummary, statementValidationLabel, statementValidationProblem } from '../utils/statementValidation'
 import { downloadFile } from '../utils/download'
 import {
     buildTallyXML,
@@ -385,7 +386,7 @@ function Review() {
                 'success',
             )
         } finally {
-            await loadRows()
+            await Promise.all([loadRows(), loadStatement()])
             setSelected(new Set())
         }
     }
@@ -395,7 +396,7 @@ function Review() {
             await revalidate().catch(() =>
                 toast('Entries deleted. Recheck statement balances from More options.', 'info'),
             )
-        await loadRows()
+        await Promise.all([loadRows(), loadStatement()])
         setSelected(new Set())
         toast(`${entries.length} ${entries.length === 1 ? 'transaction' : 'transactions'} deleted`, 'info')
     }
@@ -463,10 +464,12 @@ function Review() {
             account_no: stmtInfo.account_no || '',
             from_date: stmtInfo.from_date || '',
             to_date: stmtInfo.to_date || '',
+            transaction_count: printedStatementSummary(validation).transaction_count ?? '',
+            count_change_reason: '',
             ...Object.fromEntries(
                 ['opening_balance', 'total_debits', 'total_credits', 'closing_balance'].map((key) => [
                     key,
-                    validation.extracted_summary?.[key] ?? '',
+                    printedStatementSummary(validation)[key] ?? '',
                 ]),
             ),
         })
@@ -477,6 +480,7 @@ function Review() {
         setError('')
         try {
             const payload = { ...metadata }
+            payload.transaction_count = metadata.transaction_count === '' ? null : Number(metadata.transaction_count)
             for (const key of ['opening_balance', 'total_debits', 'total_credits', 'closing_balance']) {
                 if (payload[key] === '') delete payload[key]
                 else payload[key] = String(payload[key])
@@ -551,7 +555,7 @@ function Review() {
 
     // Push to Tally via local bridge (browser → bridge on this PC → Tally HTTP :9000)
     async function pushToTally() {
-        if (pushing || busy || reviewLoading || loadError || !stmtInfo || pendingPosting.length || error) return
+        if (pushing || busy || reviewLoading || loadError || !stmtInfo || pendingPosting.length || error || validationProblem) return
         if (!selected.size && counts.matching_verified > 5000) {
             toast('Post up to 5,000 entries at a time. Narrow the date range or select fewer entries.', 'error')
             return
@@ -705,7 +709,7 @@ function Review() {
 
     const totalsDiffer = ['opening_balance', 'total_debits', 'total_credits', 'closing_balance'].some(
         (key) => {
-            const extracted = validation.extracted_summary?.[key]
+            const extracted = (validation.normalized_summary || validation.extracted_summary)?.[key]
             const computed = validation.computed_summary?.[key]
             if (extracted == null || computed == null) return false
             try { return moneyCents(extracted) !== moneyCents(computed) }
@@ -713,14 +717,18 @@ function Review() {
         },
     )
     const pageCount = Math.max(1, Math.ceil(result.total / pageSize))
+    const signedReversals = hasSignedReversals(validation)
+    const printedSummary = printedStatementSummary(validation)
+    const validationLabel = statementValidationLabel(validation, stmtInfo?.validation_status)
+    const validationProblem = statementValidationProblem(validation, stmtInfo?.validation_status)
     const postingCount = selected.size ? eligibleBankRows(selectedRows).length : counts.matching_verified || 0
     const totals = [
         [
             'Opening balance',
             validation.computed_summary?.opening_balance ?? validation.extracted_summary?.opening_balance,
         ],
-        ['Total debits', counts.debits],
-        ['Total credits', counts.credits],
+        [signedReversals ? 'Entry debits' : 'Total debits', counts.debits],
+        [signedReversals ? 'Entry credits' : 'Total credits', counts.credits],
         [
             'Closing balance',
             validation.computed_summary?.closing_balance ?? validation.extracted_summary?.closing_balance,
@@ -732,7 +740,7 @@ function Review() {
                 <div className="reference-review-title">
                     <Link to="/statements" className="icon-button" aria-label="Back to statements"><ArrowLeft size={14} /></Link>
                     <h1>Review &amp; Entry</h1>
-                    {stmtInfo?.validation_status && <span className={`reference-validation ${stmtInfo.validation_status === 'PASSED OK' ? 'is-ok' : ''}`}>{stmtInfo.validation_status}</span>}
+                    {validationLabel && <span className={`reference-validation ${!validationProblem && ['PASSED OK', 'RECONCILED'].includes(stmtInfo?.validation_status) ? 'is-ok' : ''}`}>{validationLabel}</span>}
                     <span className="reference-pending">{counts.pending || 0} pending</span>
                 </div>
                 <div className="reference-review-actions">
@@ -794,7 +802,7 @@ function Review() {
                 <button
                     className="btn btn-primary"
                     onClick={pushToTally}
-                    disabled={pushing || busy || reviewLoading || loadError || !stmtInfo || Boolean(error) || pendingPosting.length > 0 || !postingCount}
+                    disabled={pushing || busy || reviewLoading || loadError || !stmtInfo || Boolean(error) || Boolean(validationProblem) || pendingPosting.length > 0 || !postingCount}
                     title={
                         selected.size
                             ? 'Post selected verified entries'
@@ -824,6 +832,33 @@ function Review() {
                 <span className="reference-row-count">{counts.entries || 0} rows</span>
                 </div>
             </header>
+            {stmtInfo && validationProblem && <Notice>{validationProblem}
+                {!validation.extraction?.recipe?.blockers?.length && <button type="button" className="btn btn-ghost btn-sm" disabled={busy || pushing || pendingPosting.length > 0}
+                    onClick={async () => { setBusy(true); setError(''); try { await revalidate(); await loadRows() } catch (e) { setError(e.message) } finally { setBusy(false) } }}>Recheck balances</button>}
+            </Notice>}
+            {validation.extraction?.source_activities?.length > 0 && <Notice>
+                <strong>{validation.extraction.source_activities.length} failed activities are preserved separately.</strong>
+                <p>These printed activities have no posted debit or credit. They are excluded from vouchers.</p>
+                <details><summary>View source activities</summary>
+                    <ul>{validation.extraction.source_activities.slice(0, 25).map((activity, index) =>
+                        <li key={index}>Page {activity.page_number} · {activity.date} · {activity.description}
+                            {Object.entries(activity.raw_amounts || {}).map(([field, value]) =>
+                                <span key={field}>{' · '}{field}: {value === '' ? 'blank' : value}</span>)}
+                        </li>)}</ul>
+                    {validation.extraction.source_activities.length > 25 && <p>Showing the first 25. All activities remain in the saved source evidence.</p>}
+                </details>
+            </Notice>}
+            {signedReversals && <Notice>
+                <strong>The statement includes negative debit or credit entries.</strong>
+                <p>These reversals are recorded as positive entries in the opposite direction. Entry totals can therefore differ from the printed totals while keeping the same net balance.</p>
+                <p>
+                    PDF debits: <strong>{printedSummary.total_debits != null ? `₹${amountFormatter.format(printedSummary.total_debits)}` : 'Not provided'}</strong>
+                    {' · '}PDF credits: <strong>{printedSummary.total_credits != null ? `₹${amountFormatter.format(printedSummary.total_credits)}` : 'Not provided'}</strong>
+                </p>
+            </Notice>}
+            {validation.checks?.source_reversals?.ok === false && <Notice tone="error">
+                The original reversal evidence is missing or no longer matches these entries. Restore the original financial values or reimport the statement before verification.
+            </Notice>}
             {error && (
                 <Notice tone="error" onDismiss={() => setError('')}>
                     {error}
@@ -1452,6 +1487,14 @@ function Review() {
                                         />
                                     </label>
                                 ))}
+                                <label>Printed transaction count
+                                    <input className="form-control" type="number" min="0" step="1" max="1000000000" placeholder="Not printed"
+                                        value={metadata.transaction_count} onChange={e => setMetadata(previous => ({ ...previous, transaction_count: e.target.value }))} />
+                                </label>
+                                <label>Reason for changing the printed count
+                                    <input className="form-control" maxLength={500} value={metadata.count_change_reason}
+                                        onChange={e => setMetadata(previous => ({ ...previous, count_change_reason: e.target.value }))} />
+                                </label>
                             </fieldset>
                         </div>
                         <footer className="dialog-footer">

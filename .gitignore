@@ -53,3 +53,11 @@ tests/
 .serena/
 :memory:*
 benchmarks/pdf_accuracy_20260914/
+
+# Private parser diagnostics and local experiments
+.serena/
+:memory:*
+benchmarks/pdf_accuracy_20260914/
+!/Docs/SAVED_PDF_CONFIGURATIONS.md
+!/Docs/REUSABLE_STATEMENT_EXTRACTION_IMPLEMENTATION.md
+!/Docs/COMPACT_LAYOUT_GUIDANCE.md

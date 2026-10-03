@@ -410,6 +410,8 @@ async def fail(pool, job_id, uncertain=False, failure=None):
 
 
 async def maintenance(pool):
+    from accounting.extraction_diagnostics import purge_expired
+    await asyncio.to_thread(purge_expired)
     async with pool.acquire() as conn:
         await conn.execute("""UPDATE billing_jobs SET state='failed',payload=NULL,reserved_bytes=0,
             response='{"error_code":"processing_interrupted"}'::jsonb WHERE state='processing' AND lease_until<NOW()""")

@@ -1,6 +1,8 @@
 """Disposable-only integration database fixture. Never reads production .env."""
 import importlib
+import ipaddress
 import os
+import socket
 import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -12,6 +14,36 @@ os.environ['PYTHON_DOTENV_DISABLED'] = '1'
 import asyncpg
 import pytest
 import pytest_asyncio
+
+
+@pytest.fixture(autouse=True)
+def block_external_connections(monkeypatch):
+    """Provider calls fail closed; disposable local PostgreSQL remains available."""
+    connect = socket.socket.connect
+    connect_ex = socket.socket.connect_ex
+
+    def check_address(sock, address):
+        if sock.family not in (socket.AF_INET, socket.AF_INET6):
+            return
+        host = address[0]
+        try:
+            allowed = ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            allowed = host == 'localhost'
+        if not allowed:
+            raise AssertionError('Automated tests cannot connect to external services')
+
+    def guarded_connect(sock, address):
+        check_address(sock, address)
+        return connect(sock, address)
+
+    def guarded_connect_ex(sock, address):
+        check_address(sock, address)
+        return connect_ex(sock, address)
+
+    monkeypatch.setattr(socket.socket, 'connect', guarded_connect)
+    monkeypatch.setattr(socket.socket, 'connect_ex', guarded_connect_ex)
+
 
 @pytest_asyncio.fixture
 async def billing_db(monkeypatch):

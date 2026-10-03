@@ -95,6 +95,8 @@ async def init_db():
     await initialize_core(pool)
     from accounting.bank_schema import initialize as initialize_bank_schema
     await initialize_bank_schema(pool)
+    from accounting.statement_recipes import initialize as initialize_recipes
+    await initialize_recipes(pool)
     await entitlements.initialize(pool)
     await entitlements.secure_schema(pool)
     await entitlements.upgrade_worker_schema(pool)
@@ -1050,7 +1052,7 @@ async def insert_manual_transaction(stmt_id: int, after_tx_id: int | None = None
                                     values: dict | None = None, user_id: int | None = None,
                                     expected_firm_id: int | None = None, request_key: str | None = None) -> dict | None:
     """Insert submitted values and their audit record atomically; legacy callers may omit values."""
-    from accounting.bank_review import normalize_changes
+    from accounting.bank_review import normalize_changes, invalidate_validation
 
     changes = normalize_changes(values)
     if changes.get('is_saved') == 1:
@@ -1201,6 +1203,7 @@ async def insert_manual_transaction(stmt_id: int, after_tx_id: int | None = None
                 stmt_id,
             )
             new_id = new["id"]
+            await invalidate_validation(conn, [stmt_id])
             sl_no = await conn.fetchval(
                 """SELECT 1 + COUNT(*) FROM transactions WHERE statement_id = $1 AND (
                        line_sort < $2 OR (line_sort = $2 AND id < $3)
@@ -1224,6 +1227,8 @@ async def apply_statement_revalidation(
     raw_json: dict,
     validation_report: dict,
     tx_updates: list[dict],
+    expected_snapshot: dict,
+    audit_details: dict | None = None,
     firm_id: int | None = None,
     user_id: int | None = None,
 ) -> dict:
@@ -1232,10 +1237,13 @@ async def apply_statement_revalidation(
     validation_report = validation_report or {}
     extracted, computed = _validation_extracted_computed(validation_report)
     changed_rows = []
+    from accounting.bank_review import statement_snapshot
 
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.fetchrow('SELECT id FROM statements WHERE id=$1 FOR UPDATE', stmt_id)
+            current = await conn.fetchrow('SELECT * FROM statements WHERE id=$1 FOR UPDATE', stmt_id)
+            if current is None or statement_snapshot(current) != expected_snapshot:
+                raise ValueError('Statement details changed during validation. Reload and recheck balances.')
             locked = await conn.fetch('SELECT id,revision,posting_batch_id FROM transactions WHERE statement_id=$1 ORDER BY id FOR UPDATE', stmt_id)
             if any(row['posting_batch_id'] for row in locked):
                 raise ValueError('Check the pending posting result before revalidating this statement.')
@@ -1297,6 +1305,10 @@ async def apply_statement_revalidation(
                     FROM unnest($4::int[],$5::int[],$6::int[]) AS u(id,flag,revision)""", firm_id,user_id,stmt_id,
                     [row['id'] for row in changed_rows], [row['math_mismatch_flag'] for row in changed_rows],
                     [row['revision'] for row in changed_rows])
+            if audit_details and firm_id is not None and user_id is not None:
+                await conn.execute('''INSERT INTO bank_review_events(firm_id,user_id,statement_id,transaction_id,action,details)
+                    VALUES($1,$2,$3,NULL,'summary_updated',$4::jsonb)''',
+                    firm_id, user_id, stmt_id, json.dumps(audit_details, default=str))
 
     return {"updated": len(tx_updates), "status": validation_report.get("status", ""),
             "revisions": {row['id']: row['revision'] for row in changed_rows}}

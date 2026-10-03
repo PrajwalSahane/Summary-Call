@@ -12,7 +12,7 @@ async def test_concurrent_startup_is_repeatable_and_keeps_private_tables_private
         private = await conn.fetch("SELECT relname,relrowsecurity FROM pg_class WHERE relnamespace=current_schema()::regnamespace AND relname=ANY($1)", list(access.APP_TABLES))
         assert len(private) == len(access.APP_TABLES)
         assert all(row['relrowsecurity'] for row in private)
-        assert await conn.fetchval('SELECT COUNT(*) FROM bank_migrations') == 2
+        assert await conn.fetchval('SELECT COUNT(*) FROM bank_migrations') == 3
         assert await conn.fetchval('SELECT COUNT(*) FROM firms') == 2
 
 

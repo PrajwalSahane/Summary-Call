@@ -24,4 +24,17 @@ if ! command -v uv >/dev/null 2>&1 || [[ "$(uv --version)" != uv\ 0.12.5* ]]; th
   export PATH="${HOME}/.local/bin:${PATH}"
 fi
 uv sync --locked --no-dev
+
+# Use the same versioned settings and environment overrides as the application.
+LOCAL_OCR_BUILD_ENABLED="$(uv run --no-sync python -c 'from settings import get_settings; s = get_settings(); print(s.BANK_EXTRACTION_STRATEGY == "library_first" and s.BANK_LOCAL_OCR_ENABLED)')"
+if [[ "$LOCAL_OCR_BUILD_ENABLED" == "True" ]]; then
+  uv sync --locked --no-dev --extra local-ocr
+  if [[ -n "${ACCOUNTING_LOCAL_OCR_MODEL_DIR:-}" ]]; then
+    uv run --no-sync python scripts/prepare_local_ocr.py --model-dir "$ACCOUNTING_LOCAL_OCR_MODEL_DIR"
+  else
+    uv run --no-sync python scripts/prepare_local_ocr.py
+  fi
+else
+  echo "[render-build] Local OCR preparation disabled by application configuration"
+fi
 echo "[render-build] Frontend and locked Python dependencies ready"
