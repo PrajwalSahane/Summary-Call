@@ -5,7 +5,7 @@
 // The path, including /v1, is forwarded unchanged. The apex (/) is not handled
 // here, so the for-sale page stays on whatever origin the rest of the zone uses.
 
-const ORIGIN = 'https://92-4-67-252.sslip.io'
+const ORIGIN = 'https://origin.godvalley.ai'
 
 export default {
   async fetch(request) {
@@ -15,7 +15,16 @@ export default {
     }
     const target = new URL(incoming.pathname + incoming.search, ORIGIN)
     const headers = new Headers(request.headers)
+    const visitor = request.headers.get('CF-Connecting-IP') || ''
     headers.set('Host', target.host)
+    // Caddy keeps X-Forwarded-For only when the connecting IP is in trusted_proxies.
+    // CF-Connecting-IP is the visitor; the app uses it when TRUST_CF_CONNECTING_IP=1.
+    if (visitor) {
+      headers.set('CF-Connecting-IP', visitor)
+      headers.set('X-Forwarded-For', visitor)
+    }
+    headers.set('X-Forwarded-Host', incoming.host)
+    headers.set('X-Forwarded-Proto', incoming.protocol.replace(':', ''))
     return fetch(new Request(target, {
       method: request.method,
       headers,

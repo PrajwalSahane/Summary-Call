@@ -61,3 +61,31 @@ apex away from the for-sale page.
 
 Inside the container, `/api/ready` still answers so an older probe keeps working.
 The public probe is `/v1/api/ready`. Interactive `/docs` stays off in production.
+
+## Client IP (Cloudflare Worker -> origin.godvalley.ai -> Caddy -> app)
+
+The app container's socket peer is Caddy, so rate limits must not use that address.
+Caddy trusts Cloudflare's published ranges (see `deploy/Caddyfile`, fetched
+2026-12-14) and therefore keeps the Worker's `X-Forwarded-For` and appends the
+Cloudflare edge that connected. The app trusts only the Docker networks in
+`TRUSTED_PROXY_CIDRS`, then skips one extra hop.
+
+Set these on the app. They are read at process start; no image rebuild is required.
+
+```dotenv
+TRUSTED_PROXY_CIDRS=172.16.0.0/12,10.0.0.0/8,127.0.0.1/32
+TRUSTED_PROXY_HOPS=1
+TRUST_CF_CONNECTING_IP=1
+```
+
+`TRUST_CF_CONNECTING_IP=1` prefers `CF-Connecting-IP` when the socket peer is in
+`TRUSTED_PROXY_CIDRS`. The Worker copies that header from the visitor request.
+With the flag off, hop 1 selects the visitor from `X-Forwarded-For: <visitor>, <cloudflare edge>`.
+A client that connects straight to the app cannot supply either header: its peer
+is not in the trusted list. Statement uploads stay limited per signed-in user
+(60 per hour) and do not use this address.
+
+Refresh the ranges in `deploy/Caddyfile` from <https://www.cloudflare.com/ips-v4>
+and <https://www.cloudflare.com/ips-v6> when Cloudflare changes them. If the
+compose network is not inside `172.16.0.0/12` or `10.0.0.0/8`, add that CIDR to
+`TRUSTED_PROXY_CIDRS`.

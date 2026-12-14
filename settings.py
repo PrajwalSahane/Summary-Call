@@ -4,6 +4,7 @@ This module is the only backend .env loader. It does not contact any provider or
 database. Config validation errors identify keys without echoing their values.
 """
 from functools import lru_cache
+import ipaddress
 import os
 from pathlib import Path
 import re
@@ -27,6 +28,14 @@ class Settings(BaseModel):
     APP_PUBLIC_URL: str = 'http://localhost:5173'
     # Empty serves the app at /. "/v1" serves the SPA and /api under that prefix.
     APP_BASE_PATH: str = ''
+    # Who may supply X-Forwarded-For / CF-Connecting-IP. Default is the Docker bridge
+    # and loopback, so Caddy is trusted and the public internet is not.
+    TRUSTED_PROXY_CIDRS: str = '172.16.0.0/12,10.0.0.0/8,127.0.0.1/32'
+    # Extra rightmost X-Forwarded-For hops to skip after the direct peer. 0 keeps
+    # the rightmost address that is not itself in TRUSTED_PROXY_CIDRS.
+    TRUSTED_PROXY_HOPS: int = Field(default=0, ge=0, le=16)
+    # When the direct peer is trusted, use Cloudflare's visitor address.
+    TRUST_CF_CONNECTING_IP: bool = False
     SMTP_HOST: str = ''
     SMTP_PORT: int = Field(default=587, ge=1, le=65535)
     SMTP_USERNAME: str = ''
@@ -108,6 +117,28 @@ class Settings(BaseModel):
         return {'odl': 'library', 'opendataloader': 'library', 'ocr': 'mistral', 'api': 'mistral',
                 'default': 'auto', 'smart': 'auto', 'detect': 'auto', 'mixed': 'auto'}.get(value, value)
 
+    @field_validator('TRUSTED_PROXY_CIDRS', mode='before')
+    @classmethod
+    def proxy_cidrs(cls, value):
+        if value is None:
+            return '172.16.0.0/12,10.0.0.0/8,127.0.0.1/32'
+        parts = [part.strip() for part in str(value).split(',') if part.strip()]
+        for part in parts:
+            ipaddress.ip_network(part, strict=False)
+        return ','.join(parts)
+
+    @field_validator('TRUST_CF_CONNECTING_IP', mode='before')
+    @classmethod
+    def trust_cloudflare_ip(cls, value):
+        if isinstance(value, bool):
+            return value
+        text = str(value).strip().lower()
+        if text in {'1', 'true', 'yes', 'on'}:
+            return True
+        if text in {'0', 'false', 'no', 'off', ''}:
+            return False
+        raise ValueError('TRUST_CF_CONNECTING_IP must be true or false')
+
     @field_validator('APP_BASE_PATH', mode='before')
     @classmethod
     def base_path(cls, value):
@@ -151,6 +182,12 @@ class Settings(BaseModel):
     @property
     def refresh_cookie_path(self):
         return f'{self.APP_BASE_PATH}/api/auth'
+
+    @property
+    def trusted_proxy_networks(self):
+        if not self.TRUSTED_PROXY_CIDRS:
+            return ()
+        return tuple(ipaddress.ip_network(part, strict=False) for part in self.TRUSTED_PROXY_CIDRS.split(','))
 
     def route_path(self, path):
         """In-app path for a request, or None when this deployment should reject it.

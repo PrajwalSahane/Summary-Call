@@ -76,6 +76,11 @@ work as environment overrides. `PDF_TEXT_EXTRACTION` preserves the previous alia
   invite links append the prefix. The image must be built with the same `VITE_BASE_PATH`.
   `/api/ready` and `/api/health` also answer inside the container. Interactive docs stay
   off in production. See [deploy/README.md](../deploy/README.md).
+- **Client address:** `TRUSTED_PROXY_CIDRS` (default `172.16.0.0/12,10.0.0.0/8,127.0.0.1/32`),
+  `TRUSTED_PROXY_HOPS` (default 0), `TRUST_CF_CONNECTING_IP` (default false). Login and
+  recovery limits use this address. Forwarded headers from any other peer are ignored.
+  The godvalley deployment sets hops to 1 and trusts `CF-Connecting-IP`. See
+  [deploy/README.md](../deploy/README.md).
 - **Payments:** `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`,
   `RAZORPAY_PLAN_ID_PLUS`, `RAZORPAY_PLAN_ID_PRO`, `RAZORPAY_PLAN_ID_MAX`. Credentials
   do not enable checkout; `BILLING_CHECKOUT_ENABLED` remains false by default.

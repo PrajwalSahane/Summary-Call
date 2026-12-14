@@ -23,6 +23,7 @@ import os
 import json
 import db as database
 from accounting import entitlements, processing, storage, identity
+from accounting.client_ip import client_ip
 import billing_service
 import security
 import hmac
@@ -418,7 +419,7 @@ async def _limit_upload(user_id: int):
 
 
 async def _limit_auth(request: Request, account: str | None = None):
-    client = request.client.host if request.client else 'unknown'
+    client = client_ip(request)
     limits = [('ip:' + client, 120 if request.url.path.endswith('/refresh') else 60, 60)]
     if account:
         limits.append(('account:' + account.strip().casefold(), 10, 300))
