@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { MotionConfig } from 'framer-motion'
 import PageErrorBoundary from './components/PageErrorBoundary'
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
+import { clientConfig } from './config.js'
 import { ToastProvider } from './Toast'
 import { ThemeProvider } from './ThemeContext'
 import { TallyProvider } from './TallyContext'
@@ -49,7 +50,7 @@ export default function App() {
             <ThemeProvider>
                 <ToastProvider>
                         <PageErrorBoundary>
-                            <BrowserRouter>
+                            <BrowserRouter basename={clientConfig.basePath || undefined}>
                                 <Suspense fallback={<PageLoader />}>
                                     <Routes>
                                         <Route path="/login" element={<Login />} />

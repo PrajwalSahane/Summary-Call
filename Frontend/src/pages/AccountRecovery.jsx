@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { authApi } from '../api'
+import { appPath } from '../config.js'
 
 export default function AccountRecovery() {
     const [link] = useState(() => new URLSearchParams(window.location.hash.slice(1)))
@@ -18,7 +19,7 @@ export default function AccountRecovery() {
             const { data } = token ? await authApi.complete({ token, password }) : await authApi.recovery(email, state?.recoveryToken)
             setMessage(data.message)
             setPassword('')
-            if (token) window.history.replaceState(null, '', '/account')
+            if (token) window.history.replaceState(null, '', appPath('/account'))
         } catch (error) { setMessage(error.message) }
         finally { setBusy(false) }
     }

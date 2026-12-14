@@ -1,9 +1,9 @@
 import axios from 'axios'
 
-import { clientConfig } from './config.js'
+import { appPath, clientConfig } from './config.js'
 
 const api = axios.create({
-    baseURL: '/api',
+    baseURL: appPath('/api'),
     timeout: 30000,
 })
 
@@ -33,8 +33,9 @@ function forceLogout() {
         localStorage.removeItem('pvs_refresh_token')
         localStorage.removeItem('pvs_user')
     } catch { /* ignore */ }
-    if (typeof window !== 'undefined' && window.location?.pathname !== '/login') {
-        window.location.assign('/login')
+    const loginPath = appPath('/login')
+    if (typeof window !== 'undefined' && window.location?.pathname !== loginPath) {
+        window.location.assign(loginPath)
     }
 }
 
@@ -44,7 +45,7 @@ let refreshInFlight = null
 async function refreshAccessToken() {
     if (!refreshInFlight) {
         refreshInFlight = axios
-            .post('/api/auth/refresh', {}, { timeout: 30000, withCredentials: true })
+            .post(appPath('/api/auth/refresh'), {}, { timeout: 30000, withCredentials: true })
             .then(({ data }) => {
                 if (data?.token) localStorage.setItem('pvs_token', data.token)
                 return data.token

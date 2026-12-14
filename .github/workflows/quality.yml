@@ -67,4 +67,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the application image
-        run: docker build --build-arg VITE_GOOGLE_CLIENT_ID=ci-public-client -t accounting:ci .
+        run: docker build --build-arg VITE_GOOGLE_CLIENT_ID=ci-public-client --build-arg VITE_BASE_PATH=/v1 -t accounting:ci .

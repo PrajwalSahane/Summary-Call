@@ -161,6 +161,28 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestSizeMiddleware, upload_limit=processing.MAX_REQUEST_BYTES + 4 * 1024 * 1024)
 
 
+class BasePathMiddleware:
+    """Serve the app under APP_BASE_PATH when the proxy keeps that prefix."""
+
+    def __init__(self, asgi_app):
+        self.asgi_app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope['type'] != 'http':
+            return await self.asgi_app(scope, receive, send)
+        routed = get_settings().route_path(scope.get('path') or '/')
+        if routed is None:
+            return await JSONResponse({'detail': 'Not found'}, status_code=404)(scope, receive, send)
+        if routed != scope.get('path'):
+            scope = dict(scope)
+            scope['path'] = routed
+            scope['raw_path'] = routed.encode()
+        return await self.asgi_app(scope, receive, send)
+
+
+app.add_middleware(BasePathMiddleware)
+
+
 @app.exception_handler(ImportProblem)
 async def invalid_import(request, exc):
     return JSONResponse(status_code=422, content={'detail': str(exc)})
@@ -1755,10 +1777,7 @@ app.include_router(bank_review_router(_get_caller_info, _require_firm, _require_
 
 
 def _mount_frontend_spa() -> None:
-    """Serve Vite production build (same origin as /api) when Frontend/dist exists."""
-    if not os.path.isdir(_FRONTEND_DIST):
-        return
-
+    """Serve the Vite build. Deep links return index.html; /api is never a file."""
     assets_dir = os.path.join(_FRONTEND_DIST, "assets")
     if os.path.isdir(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
@@ -1773,10 +1792,13 @@ def _mount_frontend_spa() -> None:
             or full_path.startswith("redoc/")
         ):
             raise HTTPException(status_code=404, detail="Not found")
-        candidate = os.path.join(_FRONTEND_DIST, full_path)
-        if full_path and os.path.isfile(candidate):
+        dist = _FRONTEND_DIST
+        if not os.path.isdir(dist):
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = os.path.normpath(os.path.join(dist, full_path))
+        if full_path and candidate.startswith(os.path.normpath(dist) + os.sep) and os.path.isfile(candidate):
             return FileResponse(candidate)
-        index_html = os.path.join(_FRONTEND_DIST, "index.html")
+        index_html = os.path.join(dist, "index.html")
         if os.path.isfile(index_html):
             return FileResponse(index_html)
         raise HTTPException(status_code=404, detail="Not found")

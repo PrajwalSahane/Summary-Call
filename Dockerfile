@@ -6,9 +6,12 @@ WORKDIR /src
 COPY Frontend/package.json Frontend/package-lock.json ./
 RUN npm ci
 COPY Frontend/ ./
-# Baked into the SPA at build time. Compose passes the value from .env.
+# Baked into the SPA at build time. Compose passes both values from .env.
+# VITE_BASE_PATH must match the runtime APP_BASE_PATH (empty, or /v1).
 ARG VITE_GOOGLE_CLIENT_ID=
-ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
+ARG VITE_BASE_PATH=
+ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID \
+    VITE_BASE_PATH=$VITE_BASE_PATH
 RUN npm run build
 
 FROM python:3.13-slim-bookworm
@@ -37,5 +40,5 @@ ENV APP_ENV=production \
 VOLUME ["/var/data/statements"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=5 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready')"]
+    CMD ["python", "-c", "import os,urllib.request; base=os.environ.get('APP_BASE_PATH','').strip().rstrip('/'); base=base if not base or base.startswith('/') else '/'+base; urllib.request.urlopen('http://127.0.0.1:8000'+base+'/api/ready')"]
 CMD ["uv", "run", "--no-sync", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,3 +1,8 @@
+# APP_DOMAIN is the hostname Caddy obtains a certificate for, or a comma-separated
+# list. For godvalley.ai/v1, set this to the origin that resolves directly to the
+# VM (92-4-67-252.sslip.io). Do not list godvalley.ai here: only /v1 is routed to
+# this server, so Let's Encrypt HTTP-01 for the apex never arrives.
+# See deploy/README.md.
 {$APP_DOMAIN} {
 	encode gzip
 	reverse_proxy app:8000

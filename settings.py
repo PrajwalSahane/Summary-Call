@@ -6,8 +6,10 @@ database. Config validation errors identify keys without echoing their values.
 from functools import lru_cache
 import os
 from pathlib import Path
+import re
 import tomllib
 from typing import Literal
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -23,6 +25,8 @@ class Settings(BaseModel):
     RENDER: bool = False
     APP_SECRET_KEY: str = Field(default='', repr=False)
     APP_PUBLIC_URL: str = 'http://localhost:5173'
+    # Empty serves the app at /. "/v1" serves the SPA and /api under that prefix.
+    APP_BASE_PATH: str = ''
     SMTP_HOST: str = ''
     SMTP_PORT: int = Field(default=587, ge=1, le=65535)
     SMTP_USERNAME: str = ''
@@ -104,6 +108,21 @@ class Settings(BaseModel):
         return {'odl': 'library', 'opendataloader': 'library', 'ocr': 'mistral', 'api': 'mistral',
                 'default': 'auto', 'smart': 'auto', 'detect': 'auto', 'mixed': 'auto'}.get(value, value)
 
+    @field_validator('APP_BASE_PATH', mode='before')
+    @classmethod
+    def base_path(cls, value):
+        if value is None:
+            return ''
+        text = str(value).strip()
+        if text in ('', '/'):
+            return ''
+        if not text.startswith('/'):
+            text = '/' + text
+        text = text.rstrip('/')
+        if not re.fullmatch(r'/(?:[A-Za-z0-9][A-Za-z0-9._~-]*)(?:/[A-Za-z0-9][A-Za-z0-9._~-]*)*', text):
+            raise ValueError('APP_BASE_PATH must be a URL path prefix such as /v1')
+        return text
+
     @model_validator(mode='after')
     def pool_bounds(self):
         if self.DB_POOL_MIN > self.DB_POOL_MAX:
@@ -120,6 +139,43 @@ class Settings(BaseModel):
         if self.production and '*' in origins:
             raise ValueError('Production CORS_ALLOW_ORIGINS must list explicit origins')
         return origins
+
+    @property
+    def browser_origin(self):
+        """Scheme and host of APP_PUBLIC_URL. The browser Origin header has no path."""
+        parts = urlsplit(self.APP_PUBLIC_URL.strip())
+        if parts.scheme and parts.netloc:
+            return f'{parts.scheme}://{parts.netloc}'
+        return self.APP_PUBLIC_URL.strip().rstrip('/')
+
+    @property
+    def refresh_cookie_path(self):
+        return f'{self.APP_BASE_PATH}/api/auth'
+
+    def route_path(self, path):
+        """In-app path for a request, or None when this deployment should reject it.
+
+        A configured prefix is preserved by the proxy. Health probes may still use
+        /api/ready and /api/health from inside the container.
+        """
+        path = path or '/'
+        base = self.APP_BASE_PATH
+        if not base:
+            return path
+        if path == base or path.startswith(base + '/'):
+            return path[len(base):] or '/'
+        if path in ('/api/ready', '/api/health'):
+            return path
+        return None
+
+    def public_link(self, path):
+        """Absolute browser URL, including APP_BASE_PATH once."""
+        suffix = '/' + str(path).lstrip('/')
+        configured = self.APP_PUBLIC_URL.strip().rstrip('/')
+        origin = self.browser_origin
+        base = self.APP_BASE_PATH
+        root = configured if base and configured.endswith(base) else f'{origin}{base}'
+        return root + suffix
 
 
 # Only required fields are versioned defaults; optional fields describe a deployment.

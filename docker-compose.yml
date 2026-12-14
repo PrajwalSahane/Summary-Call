@@ -7,17 +7,19 @@ services:
       context: .
       args:
         VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID}
+        VITE_BASE_PATH: ${VITE_BASE_PATH}
     env_file: .env
     environment:
       APP_ENV: production
       DOCS_DIR: /var/data/statements
+      APP_BASE_PATH: ${APP_BASE_PATH}
     volumes:
       - statement-data:/var/data/statements
     expose:
       - "8000"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready')"]
+      test: ["CMD", "python", "-c", "import os,urllib.request; base=os.environ.get('APP_BASE_PATH','').strip().rstrip('/'); base=base if not base or base.startswith('/') else '/'+base; urllib.request.urlopen('http://127.0.0.1:8000'+base+'/api/ready')"]
       interval: 30s
       timeout: 5s
       retries: 5

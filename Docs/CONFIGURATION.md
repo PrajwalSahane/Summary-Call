@@ -68,6 +68,14 @@ work as environment overrides. `PDF_TEXT_EXTRACTION` preserves the previous alia
   Models must support the selected provider's input and structured output settings;
   configured model identifiers alone do not verify provider availability.
 - **Sign-in:** `GOOGLE_CLIENT_ID`, matching frontend `VITE_GOOGLE_CLIENT_ID`.
+  Google Identity Services checks the JavaScript origin (`https://godvalley.ai`), not a path.
+- **Path prefix:** `APP_BASE_PATH` (default empty). `/v1` serves the SPA at `/v1/` and every
+  API route at `/v1/api/...`, including the Razorpay webhook
+  `/v1/api/billing/webhooks/razorpay`. The refresh cookie path becomes `/v1/api/auth`.
+  `APP_PUBLIC_URL` stays the origin without a path (`https://godvalley.ai`); mail and
+  invite links append the prefix. The image must be built with the same `VITE_BASE_PATH`.
+  `/api/ready` and `/api/health` also answer inside the container. Interactive docs stay
+  off in production. See [deploy/README.md](../deploy/README.md).
 - **Payments:** `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`,
   `RAZORPAY_PLAN_ID_PLUS`, `RAZORPAY_PLAN_ID_PRO`, `RAZORPAY_PLAN_ID_MAX`. Credentials
   do not enable checkout; `BILLING_CHECKOUT_ENABLED` remains false by default.

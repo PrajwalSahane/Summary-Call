@@ -1,6 +1,7 @@
 import { Component } from 'react'
 import PropTypes from 'prop-types'
 import { AlertCircle, RefreshCw } from 'lucide-react'
+import { appPath } from '../config.js'
 
 export default class PageErrorBoundary extends Component {
     state = { failed: false }
@@ -26,7 +27,7 @@ export default class PageErrorBoundary extends Component {
                     <RefreshCw size={15} />
                     Reload page
                 </button>
-                <a className="btn btn-ghost" href="/dashboard">
+                <a className="btn btn-ghost" href={appPath('/dashboard')}>
                     Return to Home
                 </a>
             </section>

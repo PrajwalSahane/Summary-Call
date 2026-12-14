@@ -16,7 +16,7 @@ def send(recipient, subject, payload):
     message['From'], message['To'], message['Subject'] = config.SMTP_FROM, recipient, subject
     if payload.get('challenge_id'):
         query = {'action':payload['kind'],'token':challenge_token(payload['challenge_id'])}
-        url = config.APP_PUBLIC_URL.rstrip('/') + '/account#' + urlencode(query)
+        url = config.public_link('/account') + '#' + urlencode(query)
         text = 'Complete this request only if you intended it.\n\n' + url + '\n\nIf you did not request this, ignore this email.'
     else:
         text = payload['message']

@@ -167,7 +167,8 @@ async def session_valid(pool,claims):
 def check_origin(request):
     origin = request.headers.get('origin','').rstrip('/')
     config = get_settings()
-    if origin not in {*config.cors_origins,config.APP_PUBLIC_URL.rstrip('/')}:
+    allowed = {config.browser_origin, config.APP_PUBLIC_URL.rstrip('/'), *config.cors_origins}
+    if origin not in allowed:
         raise HTTPException(403,'A trusted application origin is required')
 
 
@@ -200,8 +201,9 @@ def response(payload,status=200,max_age=None):
     raw = payload.pop('_refresh',None)
     result = JSONResponse(payload,status_code=status)
     if raw:
-        result.set_cookie(COOKIE,raw,httponly=True,secure=get_settings().production,samesite='strict',path='/api/auth',
-                          max_age=max_age if max_age is not None else get_settings().REFRESH_TOKEN_TTL_SECONDS)
+        config = get_settings()
+        result.set_cookie(COOKIE,raw,httponly=True,secure=config.production,samesite='strict',path=config.refresh_cookie_path,
+                          max_age=max_age if max_age is not None else config.REFRESH_TOKEN_TTL_SECONDS)
     return result
 
 
@@ -210,7 +212,8 @@ async def logout(pool,raw):
         await conn.execute('''UPDATE auth_sessions SET revoked_at=NOW() WHERE id IN
             (SELECT session_id FROM auth_refresh_tokens WHERE digest=$1)''',digest(raw))
     result = JSONResponse({'ok':True})
-    result.delete_cookie(COOKIE,path='/api/auth',httponly=True,secure=get_settings().production,samesite='strict')
+    config = get_settings()
+    result.delete_cookie(COOKIE,path=config.refresh_cookie_path,httponly=True,secure=config.production,samesite='strict')
     return result
 
 

@@ -3,7 +3,7 @@ import { Modal } from '../components/WorkspaceUI'
 import { useToast, useTheme } from '../contexts'
 import PropTypes from 'prop-types'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { GoogleLogin, useGoogleOAuth } from '@react-oauth/google'
 import { CheckCircle2, FileCheck2, ShieldCheck, ArrowLeft, Mountain, Eye, EyeOff } from 'lucide-react'
@@ -255,7 +255,7 @@ export default function Login() {
                                         </button>
                                     </div>
 
-                                    <a href="/account">Recover or verify your account</a>
+                                    <Link to="/account">Recover or verify your account</Link>
                         <AuthSubmitButton loading={loading} loadingLabel="Signing in…">
                                         Sign in
                                     </AuthSubmitButton>
