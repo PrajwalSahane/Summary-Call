@@ -6,14 +6,21 @@ WORKDIR /src
 COPY Frontend/package.json Frontend/package-lock.json ./
 RUN npm ci
 COPY Frontend/ ./
+# Baked into the SPA at build time. Compose passes the value from .env.
+ARG VITE_GOOGLE_CLIENT_ID=
+ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
 RUN npm run build
 
 FROM python:3.13-slim-bookworm
 COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /usr/local/bin/uv
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+# RapidOCR imports OpenCV, which loads these X11/GL libraries even for a headless import.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 libxcb1 libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 \
     && rm -rf /var/lib/apt/lists/*
 COPY pyproject.toml uv.lock ./
+COPY tally-bridge-app/pyproject.toml tally-bridge-app/pyproject.toml
+COPY Dashboard/pyproject.toml Dashboard/pyproject.toml
 COPY main.py settings.py security.py security_headers.py billing_service.py db.py date_norm.py ./
 COPY accounting ./accounting
 COPY AI ./AI

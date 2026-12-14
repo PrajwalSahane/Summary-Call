@@ -3,7 +3,10 @@
 
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID}
     env_file: .env
     environment:
       APP_ENV: production
