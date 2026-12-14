@@ -14,8 +14,13 @@ from pydantic import ValidationError
 from AI.openrouter import OpenRouterError, OpenRouterTransportError
 from accounting.imports import ImportProblem
 
+class FullAIExtractionDisabled(ImportProblem):
+    pass
+
+
 logger = logging.getLogger(__name__)
 MESSAGES = {
+    'full_ai_extraction_disabled': 'Local extraction needs review. Full-AI extraction is temporarily paused; no full-document AI requests were sent.',
     'processing_failed': 'Processing failed unexpectedly. Use the job reference to check the server logs.',
     'previous_processing_failure': 'This earlier attempt failed before error details were recorded. Retry to start a new attempt.',
     'provider_rate_limited': 'The AI provider rate limit was reached. Wait before retrying.',
@@ -36,6 +41,7 @@ MESSAGES = {
     'processing_configuration': 'AI extraction is not configured. Check the selected provider key and model on the server.',
 }
 OPENROUTER_INTERRUPTION_MESSAGES = {
+    'full_ai_extraction_disabled': 'Local extraction needs review. Full-AI extraction is temporarily paused; no full-document AI requests were sent.',
     'connect_timeout': 'Timed out connecting to OpenRouter.',
     'read_timeout': 'Timed out waiting for response data from OpenRouter.',
     'write_timeout': 'Timed out sending the request to OpenRouter.',
@@ -105,6 +111,8 @@ def describe_failure(exc):
         code = 'database_unavailable'
     elif isinstance(exc, ValidationError):
         code = 'provider_response_invalid'
+    elif isinstance(exc, FullAIExtractionDisabled):
+        code = 'full_ai_extraction_disabled'
     elif isinstance(exc, ImportProblem):
         code = 'invalid_import'
     elif isinstance(exc, HTTPException):

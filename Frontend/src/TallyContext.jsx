@@ -34,11 +34,15 @@ const OFFLINE_POLL_MS = 5_000
 
 import { TallyContext } from './contexts'
 
+function scopedKey(key) {
+    try { const user = JSON.parse(localStorage.getItem('pvs_user') || '{}'); return `${key}:${user.firm_id}:${user.id}` } catch { return `${key}:anonymous` }
+}
+
 function safeLSGet(key, fallback = null) {
-    try { return localStorage.getItem(key) ?? fallback } catch { return fallback }
+    try { return localStorage.getItem(scopedKey(key)) ?? fallback } catch { return fallback }
 }
 function safeLSSet(key, value) {
-    try { localStorage.setItem(key, value == null ? '' : String(value)) } catch { /* ignore */ }
+    try { localStorage.setItem(scopedKey(key), value == null ? '' : String(value)) } catch { /* ignore */ }
 }
 
 export function TallyProvider({ children }) {

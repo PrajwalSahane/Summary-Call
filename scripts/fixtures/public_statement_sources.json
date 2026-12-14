@@ -1,0 +1,43 @@
+{
+  "generated_at_revision": "2026-09-15",
+  "notes": "Pinned public synthetic or educational sources. Files are acquired into /tmp/accounting-statement-corpus and are not committed.",
+  "sources": [
+    {
+      "id": "agami",
+      "title": "AgamiAI Indian Bank Statements",
+      "url": "https://huggingface.co/datasets/AgamiAI/Indian-Bank-Statements",
+      "revision": "e921370fcd61cdeeb25a55fa34e476dfabf18be8",
+      "license": "Apache-2.0",
+      "synthetic": true,
+      "pdf_count": 400,
+      "json_count": 400,
+      "families": [
+        "Digital_Type1",
+        "Digital_Type2",
+        "Scanned_Type1",
+        "Scanned_Type2"
+      ],
+      "path_template": "train/India_Bank_Statement_{family}/{id}.{extension}"
+    },
+    {
+      "id": "ayonpal",
+      "title": "AyonPal bank-statement-pdf-parser samples",
+      "url": "https://github.com/AyonPal/bank-statement-pdf-parser",
+      "revision": "c781b5fd41126dedc124dd9e5bc80016038bea5b",
+      "license": "MIT",
+      "synthetic": true,
+      "pdf_count": 3,
+      "path_template": "samples/pdfs/{name}"
+    },
+    {
+      "id": "bankstatemently",
+      "title": "Bankstatemently parsing benchmark released basic set",
+      "url": "https://github.com/bankstatemently/bank-statement-parsing-benchmark",
+      "revision": "dd6803b3e9e4d827a54ebbdbb3bee801dade5547",
+      "license": "MIT",
+      "synthetic": true,
+      "pdf_count": 5,
+      "path_template": "datasets/basic/{id}/{id}-statement.pdf"
+    }
+  ]
+}

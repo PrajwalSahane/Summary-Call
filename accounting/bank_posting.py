@@ -117,7 +117,7 @@ def validate_xml(xml, company, statement, rows):
                 raise ValueError('Posting amounts or debit/credit signs differ from the verified transaction')
 
 
-async def prepare(pool, firm, user, statement, revisions, company, tally_url, xml):
+async def prepare(pool, firm, user, statement, revisions, company, tally_url, xml, *, bridge_id=None, account_revision=None, duplicate_approval=None):
     from accounting.bank_review import verified_row, require_current_validation
 
     if not revisions or len(revisions) > 5000 or any(key < 1 or value < 1 for key, value in revisions.items()):
@@ -133,11 +133,26 @@ async def prepare(pool, firm, user, statement, revisions, company, tally_url, xm
     ids = sorted(revisions)
     async with pool.acquire() as conn:
         async with conn.transaction():
-            linked = await conn.fetchrow('''SELECT s.company_id,s.validation_status,s.validation_report_json,c.tally_company_name FROM statements s
+            linked = await conn.fetchrow('''SELECT s.company_id,s.file_name,s.validation_status,s.validation_report_json,c.tally_company_name FROM statements s
                 JOIN companies c ON c.id=s.company_id WHERE s.id=$1 AND c.firm_id=$2 FOR UPDATE OF s FOR SHARE OF c''', statement, firm)
             if not linked or (linked['tally_company_name'] or '').strip() != company:
                 raise PostingConflict('Select the Tally company linked to this statement')
+            from uuid import UUID
+            bridges = await conn.fetch('SELECT id FROM firm_bridges WHERE firm_id=$1 AND revoked_at IS NULL ORDER BY created_at',firm)
+            if bridge_id is None and len(bridges)==1:
+                bridge_id=bridges[0]['id']
+            elif bridge_id is not None:
+                bridge_id=UUID(str(bridge_id))
+            if bridge_id not in {r['id'] for r in bridges}:
+                raise PostingConflict('Enroll and select an upgraded bridge before posting')
+            from accounting.bank_accounts import require_account, check_duplicates
+            account = await require_account(conn,statement,account_revision)
+            await conn.execute('SELECT pg_advisory_xact_lock($1)',734200000+account['id'])
+            if await conn.fetchval("SELECT 1 FROM billing_jobs WHERE statement_id=$1 AND kind='summary' AND state IN ('queued','processing')",statement):
+                raise PostingConflict('Wait for the summary retry to finish before posting')
             require_current_validation(linked)
+            from accounting.extraction_review import verify_source
+            await verify_source(linked)
             rows = await conn.fetch('''SELECT * FROM transactions WHERE id=ANY($1::int[])
                 AND statement_id=$2 AND company_id=$3 ORDER BY id FOR UPDATE''', ids, statement, linked['company_id'])
             if len(rows) != len(ids):
@@ -149,12 +164,18 @@ async def prepare(pool, firm, user, statement, revisions, company, tally_url, xm
                     raise PostingConflict('A selected transaction is already posted or has a pending posting')
                 verified_row(dict(row))
             validate_xml(xml, company, statement, rows)
+            for voucher in ET.fromstring(xml).findall('.//VOUCHER'):
+                entries=voucher.findall('ALLLEDGERENTRIES.LIST')
+                if entries[1].findtext('LEDGERNAME') != account['tally_ledger']:
+                    raise PostingConflict('Posting bank ledger differs from the confirmed account mapping')
+            await check_duplicates(conn,firm,user,statement,account,rows,duplicate_approval)
             token = str(uuid.uuid4())
             batch = await conn.fetchrow('''INSERT INTO bank_posting_batches
-                (token,firm_id,user_id,statement_id,company_id,company,tally_url,xml,snapshot,status)
-                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,'posting') RETURNING *''',
+                (token,firm_id,user_id,statement_id,company_id,company,tally_url,xml,snapshot,status,bridge_id)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,'posting',$10) RETURNING *''',
                 token, firm, user, statement, linked['company_id'], company, tally_url, xml,
-                json.dumps([dict(row) for row in rows], default=str))
+                json.dumps([dict(row) for row in rows], default=str),bridge_id)
+            await conn.execute('UPDATE bank_posting_batches SET account_snapshot=$2::jsonb WHERE token=$1',token,json.dumps(account))
             await conn.execute('''UPDATE transactions SET posting_batch_id=$1,revision=revision+1
                 WHERE id=ANY($2::int[])''', token, ids)
             await conn.execute('''INSERT INTO bank_review_events(firm_id,user_id,statement_id,transaction_id,action,details)
@@ -170,14 +191,20 @@ async def pending(pool, firm, statement):
     return [payload(row) for row in rows]
 
 
-async def finish(pool, firm, user, statement, token, result):
+async def finish(pool, firm, user, statement, token, result, *, bridge_id=None):
+    if bridge_id is None:
+        raise PostingConflict("Only an enrolled bridge can report posting outcomes")
     async with pool.acquire() as conn:
         async with conn.transaction():
             await conn.fetchrow('SELECT id FROM statements WHERE id=$1 FOR UPDATE', statement)
             batch = await conn.fetchrow('''SELECT * FROM bank_posting_batches WHERE token=$1
                 AND firm_id=$2 AND statement_id=$3 FOR UPDATE''', token, firm, statement)
-            if not batch:
+            if not batch or str(batch['bridge_id']) != str(bridge_id):
                 raise PostingConflict('Posting batch not found')
+            if not await conn.fetchval('SELECT 1 FROM firm_bridges WHERE id=$1 AND firm_id=$2 AND revoked_at IS NULL FOR SHARE',batch['bridge_id'],firm):
+                raise PostingConflict('Bridge enrollment was revoked')
+            if batch['dispatch_invalidated_at']:
+                raise PostingConflict('Dispatch invalidated for operator reconciliation')
             if batch['status'] not in ('posting', 'uncertain'):
                 return payload(batch, include_xml=False)
             frozen = payload(batch, include_xml=False)

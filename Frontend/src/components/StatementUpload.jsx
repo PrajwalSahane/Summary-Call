@@ -1,3 +1,4 @@
+import { rememberUpload, forgetUpload } from '../utils/uploadAssociations'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import { useNavigate } from 'react-router-dom'
@@ -12,7 +13,7 @@ import { SmoothProgressBlock } from '../SmoothProgress'
 import { Modal } from './WorkspaceUI'
 import '../styles/statement-upload.css'
 
-export default function StatementUpload({ minimized, onMinimize, onRestore, onClose, onSuccess }) {
+export default function StatementUpload({ uploadId, onPendingChange, minimized, onMinimize, onRestore, onClose, onSuccess }) {
     const toast = useToast()
     const navigate = useNavigate()
     const { activeCompany: activeTallyCompany, companiesCache, refreshCompaniesCache } = useTally()
@@ -29,10 +30,13 @@ export default function StatementUpload({ minimized, onMinimize, onRestore, onCl
     const [running, setRunning] = useState(false)
     const runRef = useRef(false)
     const mounted = useRef(true)
+    const monitor = useRef(null)
+    const hasUnsubmitted = files.some(file => ['pending', 'uploading'].includes(file.status) || (file.status === 'error' && !file.submitted))
+    useEffect(() => { onPendingChange?.(uploadId, hasUnsubmitted) }, [onPendingChange, uploadId, hasUnsubmitted])
 
     useEffect(() => {
         mounted.current = true
-        return () => { mounted.current = false }
+        return () => { mounted.current = false; monitor.current?.abort() }
     }, [])
     useEffect(() => {
         companiesApi.list().then(r => setCompanies(r.data)).catch(() => setCompanyError('Companies could not be loaded. Please refresh and try again.'))
@@ -137,6 +141,7 @@ export default function StatementUpload({ minimized, onMinimize, onRestore, onCl
         if (runRef.current || !companyId || bindingTally) return
         const pending = files.filter(f => retryId ? f.id === retryId : f.status === 'pending')
         if (!pending.length) return
+        monitor.current = new AbortController()
         runRef.current = true
         setRunning(true)
         setStarted(true)
@@ -144,14 +149,19 @@ export default function StatementUpload({ minimized, onMinimize, onRestore, onCl
         try {
             for (const entry of pending) {
                 if (!mounted.current) break
-                const update = changes => setFiles(prev => prev.map(f => f.id === entry.id ? { ...f, ...changes } : f))
+                const update = changes => mounted.current && setFiles(prev => prev.map(f => f.id === entry.id ? { ...f, ...changes } : f))
+                rememberUpload(entry.requestKey, { name: entry.file.name })
                 update({ status: 'uploading', progress: 0, error: null })
                 try {
                     const form = new FormData()
                     form.append('files', entry.file)
+                    if (entry.password) form.append('pdf_password', entry.password)
                     const response = await statementsApi.uploadAsync(form, `company_id=${companyId}`, entry.requestKey)
-                    update({ status: 'extracting' })
+                    rememberUpload(entry.requestKey, { name: entry.file.name, jobId: response.data[0].id })
+                    update({ status: 'extracting', submitted: true, password: '' })
                     const result = await pollStatementProcessing(response.data[0].id, {
+                        signal: monitor.current.signal,
+                        onConnectionChange: connected => update({ disconnected: !connected }),
                         onTick: data => {
                             if (data.status !== 'processing' || !Number.isFinite(data.job_progress)) return
                             setFiles(prev => prev.map(f => f.id === entry.id ? {
@@ -160,12 +170,14 @@ export default function StatementUpload({ minimized, onMinimize, onRestore, onCl
                         },
                     })
                     update({ status: 'done', progress: 100, result })
+                    forgetUpload(entry.requestKey)
                     imported = true
                 } catch (error) {
+                    if (monitor.current.signal.aborted) break
                     update({
                         status: 'error', progress: 0, ...uploadErrorFields(error),
                         // Reuse uncertain attempts so a lost response cannot create a duplicate import.
-                        requestKey: error.processingFailed ? crypto.randomUUID() : entry.requestKey,
+                        requestKey: error.processingFailed && error.action === 'retry' ? crypto.randomUUID() : entry.requestKey,
                     })
                 }
             }
@@ -265,15 +277,21 @@ export default function StatementUpload({ minimized, onMinimize, onRestore, onCl
                                 <span className="import-file-icon"><FileText size={20} aria-hidden /></span>
                                 <div className="import-file-copy">
                                     <strong title={entry.file.name}>{entry.file.name}</strong>
-                                    <span>{entry.status === 'pending' ? (started ? 'Waiting to start' : `${(entry.file.size / 1024 / 1024).toLocaleString('en-IN', { maximumFractionDigits: 2 })} MiB`) : entry.status === 'uploading' ? 'Uploading file' : entry.status === 'extracting' ? 'Preparing for review' : entry.status === 'done' ? `${Number(entry.result.total || 0).toLocaleString('en-IN')} transactions` : entry.errorTitle}</span>
+                                    <span>{entry.status === 'pending' ? (started ? 'Waiting to start' : `${(entry.file.size / 1024 / 1024).toLocaleString('en-IN', { maximumFractionDigits: 2 })} MiB`) : entry.status === 'uploading' ? 'Uploading file' : entry.status === 'extracting' ? (entry.disconnected ? 'Connection interrupted—checking again' : 'Preparing for review') : entry.status === 'done' ? `${Number(entry.result.total || 0).toLocaleString('en-IN')} transactions` : entry.errorTitle}</span>
                                     {entry.status === 'done' && entry.result.duplicate_of && <p className="import-file-warning">This may match an existing statement. Compare it before posting.</p>}
                                     {entry.status === 'done' && entry.result.validation?.status?.includes('FAIL') && <p className="import-file-warning">Some figures need checking. Review the statement before posting.</p>}
                                     {entry.status === 'error' && <p className="import-inline-error" role="alert">{entry.error}</p>}
+                                    {entry.file.name.toLowerCase().endsWith('.pdf') && (entry.status === 'pending' || entry.status === 'error') && <label className="import-pdf-password">
+                                        PDF password (if protected)
+                                        <input type="password" autoComplete="off" maxLength={1024} value={entry.password || ''}
+                                            aria-label={`PDF password for ${entry.file.name}`} disabled={running}
+                                            onChange={event => setFiles(prev => prev.map(f => f.id === entry.id ? { ...f, password: event.target.value } : f))} />
+                                    </label>}
                                 </div>
                                 <div className="import-file-action">
                                     {entry.status === 'done' && (running ? <CheckCircle2 size={18} className="import-success-icon" aria-label="Ready" /> : <button type="button" className="btn btn-ghost btn-sm" onClick={() => review(entry.result.id)} aria-label={`Review ${entry.file.name}`}>Review <ArrowRight size={14} aria-hidden /></button>)}
                                     {['uploading', 'extracting'].includes(entry.status) && <Loader2 size={18} className="spin" aria-label="In progress" />}
-                                    {entry.status === 'error' && (['upgrade', 'review_jobs'].includes(entry.errorAction) ? <button type="button" className="btn btn-secondary btn-sm" disabled={running} onClick={() => { onClose(); navigate('/billing') }}>View usage</button> : <button type="button" className="btn btn-secondary btn-sm" disabled={running} onClick={() => uploadAll(entry.id)}><RefreshCw size={13} aria-hidden /> Retry</button>)}
+                                    {entry.status === 'error' && (['upgrade', 'review_jobs'].includes(entry.errorAction) ? <button type="button" className="btn btn-secondary btn-sm" disabled={running} onClick={() => { onClose(); navigate(entry.errorCode === 'plan_limit_exceeded' ? '/billing' : '/statements') }}>{entry.errorCode === 'plan_limit_exceeded' ? 'View usage' : 'View saved jobs'}</button> : <button type="button" className="btn btn-secondary btn-sm" disabled={running} onClick={() => uploadAll(entry.id)}><RefreshCw size={13} aria-hidden /> Retry</button>)}
                                     {!started && <button type="button" className="icon-button" aria-label={`Remove ${entry.file.name}`} onClick={() => setFiles(prev => prev.filter(f => f.id !== entry.id))}><X size={16} /></button>}
                                 </div>
                             </li>
@@ -282,7 +300,7 @@ export default function StatementUpload({ minimized, onMinimize, onRestore, onCl
                     <div className="import-reassurance"><CheckCircle2 size={18} aria-hidden /><p><strong>You stay in control.</strong> Nothing is posted to Tally until you review and approve it.</p></div>
                 </div>
                 <footer className="import-footer">
-                    <p>{running ? 'Stay on this page. You can minimize this window.' : !started ? 'Your plan’s page allowance applies.' : done.length ? 'Find your imported statements in Bank statements.' : 'Retry a file above or upload another statement.'}</p>
+                    <p>{running ? 'You can keep working in the app. Keep this browser tab open until all files are uploaded.' : !started ? 'Uploaded source page limits and transaction-unit billing apply.' : done.length ? 'Find your imported statements in Bank statements.' : 'Retry a file above or upload another statement.'}</p>
                     {!running && <div className="import-footer-actions">
                         {!started ? <>
                             <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
@@ -299,6 +317,8 @@ export default function StatementUpload({ minimized, onMinimize, onRestore, onCl
 }
 
 StatementUpload.propTypes = {
+    uploadId: PropTypes.string,
+    onPendingChange: PropTypes.func,
     minimized: PropTypes.bool.isRequired,
     onMinimize: PropTypes.func.isRequired,
     onRestore: PropTypes.func.isRequired,

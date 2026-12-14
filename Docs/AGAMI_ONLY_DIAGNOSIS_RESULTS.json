@@ -1,0 +1,121 @@
+{
+  "scope": "All 200 locally available Agami digital PDFs; no other providers or synthetic fixture generators included",
+  "method": "Current primary native parser plus every-page guidance packet inspection. Existing real v9 model responses inspected for Type1/00001, Type1/00015 and Type2/00001; no new live model calls.",
+  "paid_calls": 0,
+  "families": {
+    "type1": {
+      "documents": 100,
+      "native_accepted": 0,
+      "native_reasons": {
+        "printed_summary_mismatch": 91,
+        "running_balance_mismatch": 100,
+        "ambiguous_financial_row": 80
+      },
+      "ltd_candidate_documents": 28,
+      "layout_counts": {
+        "1": 100
+      },
+      "header_candidates_with_nonheading_words": 0,
+      "failed_activity_label_documents": 80,
+      "publisher_label_arithmetic_defect_documents": 100,
+      "errors": []
+    },
+    "type2": {
+      "documents": 100,
+      "native_accepted": 0,
+      "native_reasons": {
+        "ambiguous_financial_row": 70,
+        "printed_summary_mismatch": 93,
+        "running_balance_mismatch": 100,
+        "unresolved_table_content": 100,
+        "ambiguous_continuation_ownership": 4
+      },
+      "ltd_candidate_documents": 30,
+      "layout_counts": {
+        "2": 15,
+        "1": 82,
+        "3": 3
+      },
+      "header_candidates_with_nonheading_words": 18,
+      "failed_activity_label_documents": 70,
+      "publisher_label_arithmetic_defect_documents": 100,
+      "errors": []
+    }
+  },
+  "caveats": [
+    "Native rejection is not a measurement of 200 live guidance outcomes.",
+    "Publisher JSON is not independent verified gold. Blank PDF amount cells may be zero in publisher JSON.",
+    "Representative pages were visually verified; not every page of all 200 PDFs was manually audited."
+  ],
+  "observed_guidance": [
+    {
+      "id": "agami-type1-00001",
+      "version": "v9",
+      "calls": 1,
+      "outcome": "review_required",
+      "rows": 162,
+      "reasons": [
+        "printed_summary_mismatch",
+        "running_balance_mismatch"
+      ]
+    },
+    {
+      "id": "agami-type1-00015",
+      "version": "v9",
+      "calls": 1,
+      "outcome": "fallback",
+      "reasons": [
+        "model_uncertain"
+      ],
+      "cause": "LTD in account holder text incorrectly discovered as currency-like metadata value; no account-holder classification in contract"
+    },
+    {
+      "id": "agami-type2-00001",
+      "version": "v9",
+      "calls": 1,
+      "outcome": "fallback",
+      "reasons": [
+        "duplicate_column_role"
+      ],
+      "additional_blocker": "Last-page transaction narration included in header evidence; second layout classified unknown"
+    }
+  ],
+  "isolation_type1_00015": {
+    "method": "Offline replay of saved response after removing only two spurious nonfinancial LTD candidates from packet; no application change",
+    "rows": 165,
+    "publisher_rows": 165,
+    "date_amount_direction_balance_reference_matches": 165,
+    "description_matches": 161,
+    "description_wrap_differences": 4,
+    "result": "Only printed_summary_mismatch and running_balance_mismatch remain",
+    "not_a_live_success": true
+  },
+  "printed_examples": [
+    {
+      "id": "agami-type1-00015",
+      "page": 1,
+      "previous_balance": "648866.40",
+      "debit": "973.93",
+      "expected_balance": "647892.47",
+      "printed_balance": "1257946.78"
+    },
+    {
+      "id": "agami-type2-00001",
+      "page": 6,
+      "row": 159,
+      "previous_balance": "875926.61",
+      "debit": "582.41",
+      "expected_balance": "875344.20",
+      "printed_balance": "109527.96"
+    },
+    {
+      "id": "agami-type2-00001",
+      "page": 3,
+      "row": 64,
+      "description": "Failed insufficient-funds withdrawal",
+      "printed_amount": "blank",
+      "publisher_amount": "0",
+      "native_result": "Row rejected as ambiguous; 160 rows versus 161 publisher rows"
+    }
+  ]
+}

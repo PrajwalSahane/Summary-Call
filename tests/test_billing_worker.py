@@ -47,8 +47,9 @@ async def test_cleanup_is_bounded_retryable_and_retains_completed_sources(billin
             raise OSError('synthetic failure')
         original(identifier)
     monkeypatch.setattr(processing, 'cleanup_bank_sources', fail_once)
-    with pytest.raises(OSError):
-        await entitlements.maintenance(db.pool)
+    await entitlements.maintenance(db.pool)
+    async with db.pool.acquire() as conn:
+        assert await conn.fetchval('SELECT cleaned_at FROM billing_jobs WHERE id=$1', expired) is None
     await entitlements.maintenance(db.pool)
     await entitlements.maintenance(db.pool)
     assert calls == [expired, expired]

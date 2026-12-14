@@ -1,0 +1,119 @@
+{
+  "date": "2026-09-21",
+  "feature_enabled_by_default": false,
+  "release_ready": false,
+  "configured_benchmark_model": "google/gemma-4-31b-it",
+  "checks": {
+    "ruff": "passed",
+    "backend": "passed",
+    "disposable_postgres": true,
+    "frontend_lint": "passed",
+    "frontend_tests": "passed",
+    "frontend_build": "passed",
+    "backend_tests": 850,
+    "backend_seconds": 249.12,
+    "paid_providers_mocked": true,
+    "frontend_test_files": 10
+  },
+  "native_regression": {
+    "comparison": "Pre-change parser snapshot versus current native parser; exact transactions including source rectangles and reversals, metadata, summaries and printed summary evidence.",
+    "documents": 492,
+    "exact_matches": 492,
+    "differences": [],
+    "large_cases": [
+      {
+        "id": "doc05",
+        "pages": 297,
+        "after_rows": 2226,
+        "equal": true
+      },
+      {
+        "id": "boundary-10000-records",
+        "pages": 500,
+        "after_rows": 10000,
+        "equal": true
+      },
+      {
+        "id": "extended-hdfc",
+        "pages": 88,
+        "after_rows": 767,
+        "equal": true
+      }
+    ],
+    "rerun_after_one_call_routing_fix": true
+  },
+  "offline_packet_audit": {
+    "regression_documents": 180,
+    "labelled_families": 27,
+    "eligible_packet_documents": 158,
+    "ineligible_documents": 22,
+    "packet_failures": 0,
+    "request_bytes": {
+      "minimum": 6183,
+      "median": 6628.0,
+      "maximum": 7766,
+      "limit": 24576
+    },
+    "note": "Historical and synthetic regression evidence only. Packet size is not token usage or model accuracy.",
+    "prompt_version": "compact-structure-v1"
+  },
+  "live_evaluation": {
+    "paid_provider_calls": 0,
+    "verified_independent_documents": 0,
+    "verified_independent_families": 0,
+    "required_documents": 20,
+    "required_families": 5,
+    "exact_document_acceptance_rate": null,
+    "incorrect_accepted_documents": null,
+    "baseline_tokens": null,
+    "guided_tokens": null,
+    "long_document_median_token_reduction": null,
+    "baseline_latency_seconds": null,
+    "guided_latency_seconds": null,
+    "actual_provider_cost_usd": null,
+    "reason": "No fresh, manually verified evaluation corpus or opted-in paid run. Existing public evidence was previously used and is not eligible as independent evidence."
+  },
+  "release_gates": {
+    "preserve_native_acceptance_and_evidence": "passed",
+    "independent_twenty_documents_five_families": "not_met",
+    "zero_incorrect_accepted_documents": "unmeasured",
+    "at_least_ninety_percent_exact_acceptance": "unmeasured",
+    "lower_aggregate_tokens_including_failed_guidance_and_fallback": "unmeasured",
+    "eighty_percent_median_reduction_on_long_recovered_documents": "unmeasured"
+  },
+  "reported_pdf_regression": {
+    "source_name": "agami-type1-00001.pdf",
+    "pages": 6,
+    "transactions": 162,
+    "financial_fields_dates_references_match_publisher_labels": true,
+    "description_exactness_against_publisher_labels": "not_claimed: publisher labels differ from printed wrapping",
+    "route": "layout_guidance",
+    "guidance_requests": 1,
+    "full_document_ai_requests": 0,
+    "actual_paid_requests": 0,
+    "request_bytes": 7399,
+    "elapsed_seconds_with_mocked_provider": 9.4802,
+    "validation_status": "FAILED",
+    "printed_balance_mismatches": 20,
+    "auto_corrected_count": 0,
+    "tokens": {
+      "prompt": null,
+      "output": null,
+      "thinking": 0
+    },
+    "provider_cost_usd": null,
+    "provider_response": "manually classified structure via httpx.MockTransport; actual model quality and latency unmeasured"
+  },
+  "packet_geometry_followup": {
+    "prompt_version": "compact-structure-v2",
+    "previously_eligible_regression_documents": 158,
+    "packet_failures": [],
+    "request_bytes": {
+      "minimum": 6401,
+      "median": 6858.0,
+      "maximum": 8004,
+      "limit": 24576
+    },
+    "paid_provider_calls": 0
+  }
+}

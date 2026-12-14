@@ -36,6 +36,7 @@ local-ocr = [
 [tool.uv.workspace]
 members = [
     "tally-bridge-app",
+    "Dashboard",
 ]
 
 [dependency-groups]

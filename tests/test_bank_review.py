@@ -37,7 +37,11 @@ def test_bank_verification_requires_an_unambiguous_debit_or_credit():
 
 
 @pytest_asyncio.fixture
-async def bank_db(monkeypatch):
+async def bank_db(monkeypatch, tmp_path):
+    (tmp_path/'qa.csv').write_text('Synthetic source verified by test fixture')
+    monkeypatch.setenv('DOCS_DIR',str(tmp_path))
+    import hashlib
+    source_hash = hashlib.sha256((tmp_path/'qa.csv').read_bytes()).hexdigest()
     uri = os.environ.get('ACCOUNTING_TEST_DATABASE_URL')
     if not uri: pytest.skip('Disposable PostgreSQL URL not supplied')
     monkeypatch.setitem(sys.modules, 'dotenv', SimpleNamespace(load_dotenv=lambda *args, **kwargs: None))
@@ -63,12 +67,17 @@ async def bank_db(monkeypatch):
                         'Entry '||n,'Supplier','Payment','Withdrawal',n,10000-(n*(n+1)/2),n FROM generate_series(1,120) n;
                 INSERT INTO transactions(id,statement_id,company_id,firm_id,tx_date,ledger,amount)
                     VALUES(121,2,2,2,'2026-04-01','Other firm',20);""")
+            await conn.execute("""INSERT INTO company_bank_accounts(id,company_id,label,account_identifier,currency,tally_ledger) VALUES(1,1,'QA Bank','QA-123','INR','QA Bank');
+                UPDATE statements SET bank_account_id=1,bank_account_revision=1 WHERE id=1;
+                INSERT INTO firm_bridges(id,firm_id,name,credential_digest,enrolled_by) VALUES('00000000-0000-0000-0000-000000000001',1,'QA bridge','synthetic',1);""")
             for table in ('firms', 'users', 'statements', 'transactions'):
                 await conn.execute(f"SELECT setval(pg_get_serial_sequence('{table}','id'), (SELECT MAX(id) FROM {table}))")
             from AI.statement_math_validator import validate_and_autocorrect
             rows = [dict(row) for row in await conn.fetch('SELECT * FROM transactions WHERE statement_id=1 ORDER BY id')]
             report = validate_and_autocorrect(rows, {'opening_balance': 10000, 'closing_balance': 2740, 'transaction_count': 120})['report']
             assert report['status'] == 'PASSED OK'
+            # This fixture represents an already source-reviewed statement; dedicated tests cover legacy unknowns.
+            report['review'] = {'version':1,'revision':1,'source_sha256':source_hash,'issues':[], 'summary_fields':{}}
             await conn.execute('UPDATE statements SET validation_status=$1, validation_report_json=$2 WHERE id=1', report['status'], json.dumps(report, default=str))
         yield pool, module
     finally:
@@ -92,12 +101,17 @@ async def test_paginated_review_filters_and_tenant_scope(bank_db):
     assert first['counts']['debits'] == '7260'
     assert not set(r['id'] for r in first['items']) & set(r['id'] for r in second['items'])
     assert first['items'][0]['revision'] == 1
+    assert [row['validation_index'] for row in first['items']] == list(range(50))
+    assert [row['validation_index'] for row in second['items']] == list(range(50, 100))
     dated = await bank_review.listing(pool, 1, 1, date_from='2026-04-02', date_to='2026-04-02')
     assert dated['total'] == 60 and all(row['id'] % 2 == 0 for row in dated['items'])
     amount = await bank_review.listing(pool, 1, 1, amount_min=110, amount_max=120, ledger='SUPPLIER')
     assert amount['total'] == 11
+    assert [row['validation_index'] for row in amount['items']] == list(range(109, 120))
+    assert all(row['validation_index'] == row['id'] - 1 for row in dated['items'])
     assert (await bank_review.listing(pool, 1, 1, search='%'))['total'] == 0
-    assert (await bank_review.listing(pool, 2, 1))['items'] == []
+    with pytest.raises(bank_review.ReviewConflict):
+        await bank_review.listing(pool, 2, 1)
     clamped = await bank_review.listing(pool, 1, 1, page=100)
     assert clamped['page'] == 3 and len(clamped['items']) == 20
 
@@ -180,6 +194,7 @@ async def test_review_http_contracts(bank_db):
         assert (await client.get('/api/bank-review/2')).status_code == 404
         for query in ('page_size=1000', 'date_from=2026-05-01&date_to=2026-04-01', 'amount_min=20&amount_max=10'):
             assert (await client.get('/api/bank-review/1?' + query)).status_code == 422
+        assert (await client.get('/api/bank-review/1?status=missing_details')).status_code == 200
         response = await client.patch('/api/bank-review/entries', json={'revisions': {'1': 1}, 'changes': {'ledger': 'Updated'}})
         assert response.status_code == 200 and response.json()['items'][0]['revision'] == 2
         response = await client.patch('/api/bank-review/entries', json={'revisions': {'1': 1}, 'changes': {'is_saved': 1}})
@@ -203,6 +218,7 @@ async def test_revalidation_cannot_overwrite_newer_edits_or_source_evidence(bank
     with pytest.raises(ValueError, match='changed during validation'):
         await module.apply_statement_revalidation(1, **kwargs)
     updates[0]['revision'] = 2
+    kwargs['expected_snapshot'] = bank_review.statement_snapshot(await module.get_statement_by_id_with_company(1,1))
     await module.apply_statement_revalidation(1, **kwargs)
     row = (await module.get_transactions(1))[0]
     assert row['amount'] == '1' and row['tx_type'] == 'Payment' and row['direction'] == 'Withdrawal'
@@ -219,3 +235,29 @@ async def test_amount_edits_require_revalidation_before_verification(bank_db):
     assert result['items'][0]['revision'] == 2
     with pytest.raises(bank_review.ValidationConflict):
         await bank_review.mutate(pool, 1, 1, {1: 2}, {'is_saved': 1})
+
+
+@pytest.mark.asyncio
+async def test_blank_details_counts_span_pages_and_clear_after_edit_or_verification(bank_db):
+    pool, _ = bank_db
+    async with pool.acquire() as conn:
+        await conn.execute("UPDATE transactions SET narration=E' \n ' WHERE id=110")
+        await conn.execute('UPDATE transactions SET balance=NULL WHERE id=120')
+    first = await bank_review.listing(pool, 1, 1, page_size=25, search='Entry 1')
+    assert first['counts']['missing_details'] == 2
+    assert all(row['id'] not in (110, 120) for row in first['items'])
+    missing = await bank_review.listing(pool, 1, 1, status='missing_details')
+    assert [row['id'] for row in missing['items']] == [110, 120]
+    assert [row['validation_index'] for row in missing['items']] == [109, 119]
+    with pytest.raises(bank_review.ReviewConflict):
+        await bank_review.listing(pool, 2, 1)
+    await bank_review.mutate(pool, 1, 1, {110: 1}, {'narration': 'Source checked'})
+    missing = await bank_review.listing(pool, 1, 1, status='missing_details')
+    assert missing['total'] == missing['counts']['missing_details'] == 1
+    # Verification alone no longer acknowledges blanks. An audited issue decision is required.
+    with pytest.raises(bank_review.ValidationConflict):
+        await bank_review.mutate(pool, 1, 1, {120: 1}, {'is_saved': 1})
+    assert (await bank_review.listing(pool, 1, 1))['counts']['missing_details'] == 1
+    async with pool.acquire() as conn:
+        await conn.execute('UPDATE transactions SET tally_synced=1 WHERE id=120')
+    assert (await bank_review.listing(pool, 1, 1))['counts']['missing_details'] == 0

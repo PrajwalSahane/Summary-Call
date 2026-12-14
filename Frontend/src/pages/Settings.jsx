@@ -1,10 +1,9 @@
+import { Invitations, GoogleLink } from '../components/AccountActions'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Notice, PageHeader } from '../components/WorkspaceUI'
 import { useState, useEffect } from 'react'
 import {
     Building2,
-    Copy,
-    Check,
     Trash2,
     Pencil,
     UserRound,
@@ -361,84 +360,8 @@ function LedgerMemoryTab() {
 }
 
 function FirmTab() {
-    const toast = useToast()
-    const [copied, setCopied] = useState(false)
-    const user = (() => {
-        try {
-            return JSON.parse(localStorage.getItem('pvs_user'))
-        } catch {
-            return null
-        }
-    })()
-
-    async function copy() {
-        if (!user?.invite_code) return
-        try {
-            await navigator.clipboard.writeText(user.invite_code)
-            setCopied(true)
-            setTimeout(() => setCopied(false), 2000)
-        } catch {
-            toast('Could not copy the invite code. Select the code and copy it manually.', 'error')
-        }
-    }
-
-    return (
-        <div style={{ maxWidth: 480 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-                <Building2 size={20} color="var(--indigo)" />
-                <div>
-                    <div
-                        style={{
-                            fontSize: 'var(--text-sm)',
-                            color: 'var(--text-3)',
-                            fontWeight: 700,
-                            textTransform: 'uppercase',
-                        }}
-                    >
-                        Firm name
-                    </div>
-                    <div style={{ fontWeight: 800, fontSize: 'var(--text-base)' }}>
-                        {user?.firm_name || 'Unnamed firm'}
-                    </div>
-                </div>
-            </div>
-            {user?.invite_code && (
-                <div>
-                    <div
-                        style={{
-                            fontSize: 'var(--text-sm)',
-                            color: 'var(--text-3)',
-                            fontWeight: 700,
-                            textTransform: 'uppercase',
-                            marginBottom: 6,
-                        }}
-                    >
-                        Invite code
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span
-                            style={{
-                                fontSize: 22,
-                                fontWeight: 900,
-                                letterSpacing: 4,
-                                fontFamily: 'monospace',
-                                color: 'var(--indigo)',
-                            }}
-                        >
-                            {user.invite_code}
-                        </span>
-                        <button onClick={copy} className="btn btn-ghost btn-xs">
-                            {copied ? <Check size={13} /> : <Copy size={13} />}
-                            {copied ? 'Copied' : 'Copy'}
-                        </button>
-                    </div>
-                    <p style={{ fontSize: 'var(--text-md)', color: 'var(--text-3)', marginTop: 8 }}>
-                        Share with staff so they can join your firm during registration.
-                    </p>
-                </div>
-            )}
-        </div>
-    )
+    const user = (() => { try { return JSON.parse(localStorage.getItem('pvs_user')) } catch { return null } })()
+    return <div><h3>{user?.firm_name || 'Your firm'}</h3>{user?.role === 'admin' && <Invitations />}</div>
 }
 
 function ProfileTab() {
@@ -539,7 +462,6 @@ function SecurityTab() {
         try {
             const { data } = await profileApi.update({ password, current_password: currentPassword })
             if (data.token) localStorage.setItem('pvs_token', data.token)
-            if (data.refresh_token) localStorage.setItem('pvs_refresh_token', data.refresh_token)
             setPassword('')
             setCurrentPassword('')
             setConfirmation('')
@@ -552,6 +474,7 @@ function SecurityTab() {
     }
     return (
         <form onSubmit={changePassword} className="security-form">
+            <GoogleLink />
             <p className="workspace-help">
                 Use a unique password with 12–128 characters. Changing it signs out your other sessions.
                 Google-only accounts continue to use Google sign-in.

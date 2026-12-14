@@ -7,6 +7,7 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import asyncpg
 import pytest
 from fastapi import HTTPException
 
@@ -177,7 +178,6 @@ async def test_missing_plan_is_seeded_with_current_units_after_migrations(billin
 
 
 async def test_startup_upgrades_previously_recorded_billing_schema(billing_db):
-    import asyncpg
 
     db = billing_db
     await consume(db.pool, ['preserved-usage'])
@@ -192,8 +192,9 @@ async def test_startup_upgrades_previously_recorded_billing_schema(billing_db):
             ALTER TABLE billing_jobs DROP COLUMN progress, DROP COLUMN stage, DROP COLUMN source_bytes;
             DROP TABLE billing_payment_guards;
         """)
-    with pytest.raises(asyncpg.UndefinedColumnError):
-        await db.service.worker_once()
+    await db.service.worker_once()
+    async with db.pool.acquire() as conn:
+        assert await conn.fetchval("SELECT error_type FROM operation_status WHERE name='subscription_changes'")== 'UndefinedColumnError'
 
     await db.database.init_db()
     await db.service.worker_once()
@@ -293,7 +294,6 @@ async def test_revoked_member_cannot_complete_or_release_extraction(billing_db):
 
 
 async def test_usage_is_immutable_and_billing_tables_use_rls(billing_db):
-    import asyncpg
     await consume(billing_db.pool, ['retained'])
     async with billing_db.pool.acquire() as conn:
         with pytest.raises(asyncpg.RaiseError):
@@ -397,8 +397,8 @@ async def test_held_results_are_private_through_api_and_release_reuses_extractio
     job, _ = await ent.admit(db.pool, 7, 11, 10, 'private-api', 'f', 'bank')
     data = [statement('PRIVATE-A'), statement('PRIVATE-B')]
     assert (await ent.finish(db.pool, job['id'], data, processing.persist))['status'] == 'held'
-    headers = {'Authorization': 'Bearer ' + security.create_access_token(11, 'billing@example.test')}
-    other = {'Authorization': 'Bearer ' + security.create_access_token(12, 'other@example.test')}
+    headers = {'Authorization': 'Bearer ' + security.create_access_token(11, 'billing@example.test', session_id='00000000-0000-0000-0000-000000000011')}
+    other = {'Authorization': 'Bearer ' + security.create_access_token(12, 'other@example.test',session_id='00000000-0000-0000-0000-000000000012')}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test') as client:
         for path in ('/api/billing/status', '/api/billing/jobs/' + job['id'], '/api/statements?company_id=10'):
             response = await client.get(path, headers=headers)
@@ -461,5 +461,6 @@ async def test_bank_deletion_and_reupload_preserve_consumed_usage(billing_db):
     result = await ent.finish(db.pool, job['id'], [statement()], processing.persist)
     assert result['status'] == 'complete'
     async with db.pool.acquire() as conn:
-        assert await conn.fetchval('SELECT COUNT(*) FROM transactions') == 1
+        assert await conn.fetchval('SELECT COUNT(*) FROM transactions') == 2
+        assert await conn.fetchval('SELECT COUNT(*) FROM transactions t JOIN statements s ON s.id=t.statement_id WHERE s.deleted_at IS NULL') == 1
         assert (await ent.status(conn, 7))['used_units'] == 1

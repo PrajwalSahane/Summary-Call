@@ -6,6 +6,7 @@ import { ToastProvider } from './Toast'
 import { ThemeProvider } from './ThemeContext'
 import { TallyProvider } from './TallyContext'
 import Layout from './Layout'
+const AccountRecovery = lazy(() => import('./pages/AccountRecovery'))
 const Login = lazy(() => import('./pages/Login'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Statements = lazy(() => import('./pages/Statements'))
@@ -18,7 +19,7 @@ const TallyMasters = lazy(() => import('./pages/TallyMasters'))
 import './index.css'
 
 function RequireAuth() {
-    return localStorage.getItem('pvs_token') ? <Outlet /> : <Navigate to="/login" replace />
+    return localStorage.getItem('pvs_token') ? <TallyProvider key={localStorage.getItem('pvs_user')}><Outlet /></TallyProvider> : <Navigate to="/login" replace />
 }
 
 function RequireAdmin() {
@@ -47,12 +48,12 @@ export default function App() {
         <MotionConfig reducedMotion="user">
             <ThemeProvider>
                 <ToastProvider>
-                    <TallyProvider>
                         <PageErrorBoundary>
                             <BrowserRouter>
                                 <Suspense fallback={<PageLoader />}>
                                     <Routes>
                                         <Route path="/login" element={<Login />} />
+                                        <Route path="/account" element={<AccountRecovery />} />
                                         <Route element={<RequireAuth />}>
                                             <Route
                                                 element={
@@ -86,7 +87,6 @@ export default function App() {
                                 </Suspense>
                             </BrowserRouter>
                         </PageErrorBoundary>
-                    </TallyProvider>
                 </ToastProvider>
             </ThemeProvider>
         </MotionConfig>

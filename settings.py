@@ -22,6 +22,15 @@ class Settings(BaseModel):
     APP_ENV: Literal['development', 'test', 'production'] | None = None
     RENDER: bool = False
     APP_SECRET_KEY: str = Field(default='', repr=False)
+    APP_PUBLIC_URL: str = 'http://localhost:5173'
+    SMTP_HOST: str = ''
+    SMTP_PORT: int = Field(default=587, ge=1, le=65535)
+    SMTP_USERNAME: str = ''
+    SMTP_PASSWORD: str = Field(default='', repr=False)
+    SMTP_FROM: str = ''
+    SMTP_IMPLICIT_TLS: bool = False
+    OPERATIONS_EMAIL: str = ''
+    APP_INSTANCES: int = Field(default=1, ge=1, le=1)
     GOOGLE_CLIENT_ID: str = ''
     GOOGLE_API_KEY: str = Field(default='', repr=False)
     GEMINI_MODEL: str = ''
@@ -57,6 +66,7 @@ class Settings(BaseModel):
     PDF_TEXT_EXTRACTION: Literal['auto', 'library', 'mistral']
     PDF_AUTO_AVG_CHARS_THRESHOLD: int = Field(ge=0)
     BANK_EXTRACTION_STRATEGY: Literal['library_first', 'ai_only', 'recipe_first', 'config_first']
+    BANK_FULL_AI_ENABLED: bool
     BANK_LOCAL_OCR_ENABLED: bool
     BANK_LOCAL_TIMEOUT_SECONDS: int = Field(ge=1, le=600)
     BANK_LOCAL_SLM_ENABLED: bool

@@ -45,3 +45,25 @@ test('recipe and summary evidence problems survive a good balance status', () =>
     assert.match(statementValidationProblem({ ...base, extraction: { recipe: { blockers: ['recipe_verification_required'] } } }), /source verification/)
     assert.match(statementValidationProblem({ ...base, extraction: { recipe: { blockers: ['summary_request_failed'] } } }), /details could not be verified/)
 })
+
+
+test('financial pass stays green while format review independently blocks posting', async () => {
+    const { statementFinancialPass } = await import('../src/utils/statementValidation.js')
+    const report = { validator_version: 2, status: 'PASSED OK', checks: { recipe_evidence: { ok: false, scope: 'posting' } }, extraction: { recipe: { blockers: ['recipe_verification_required'] } } }
+    assert.equal(statementFinancialPass(report), true)
+    assert.match(statementValidationProblem(report), /source review/)
+    assert.equal(statementFinancialPass({ ...report, checks: { total_debits: { ok: false } } }), false)
+    assert.equal(statementFinancialPass(report, 'STALE'), false)
+})
+
+test('source review uses actionable wording without exposing internal diagnostics', async () => {
+    const { sourceReviewIssueLabel } = await import('../src/utils/statementValidation.js')
+    assert.match(sourceReviewIssueLabel({ reason: 'needs_ocr' }), /add any missing entries/)
+    assert.match(sourceReviewIssueLabel({ reason: 'summary_request_failed', category: 'summary' }), /Retry/)
+    assert.match(sourceReviewIssueLabel({ reason: 'summary_not_found', category: 'summary' }), /whether this total appears/)
+    for (const reason of ['running_balance_mismatch', 'invalid_local_result', 'config_evidence_unavailable']) {
+        const label = sourceReviewIssueLabel({ reason })
+        assert.doesNotMatch(label, /mismatch|invalid|config|_/i)
+        assert.match(label, /Review/)
+    }
+})

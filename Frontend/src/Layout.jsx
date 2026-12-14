@@ -1,5 +1,7 @@
-import { useTally, useToast, useTheme } from './contexts'
-import { useEffect, useState } from 'react'
+import SavedJobs from './components/SavedJobs'
+import { authApi } from './api'
+import { useTally, useToast, useTheme, UploadContext } from './contexts'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import {
@@ -19,6 +21,7 @@ import {
     Moon,
     Sun,
 } from 'lucide-react'
+const StatementUpload = lazy(() => import('./components/StatementUpload'))
 import PageErrorBoundary from './components/PageErrorBoundary'
 import { Modal } from './components/WorkspaceUI'
 
@@ -54,6 +57,33 @@ export default function Layout({ children }) {
     const navigate = useNavigate()
     const { theme, toggle } = useTheme()
     const { pathname } = useLocation()
+    const [uploads, setUploads] = useState([])
+    const [activeUploadId, setActiveUploadId] = useState(null)
+    const [uploadVersion, setUploadVersion] = useState(0)
+    const hasUnsubmitted = uploads.some(upload => upload.hasUnsubmitted)
+    const openUpload = useCallback(() => {
+        const id = crypto.randomUUID()
+        setUploads(current => [...current, { id, hasUnsubmitted: false }])
+        setActiveUploadId(id)
+    }, [])
+    const pendingUpload = useCallback((id, hasUnsubmitted) => {
+        setUploads(current => current.map(upload => upload.id === id ? { ...upload, hasUnsubmitted } : upload))
+    }, [])
+    function closeUpload(id) {
+        setUploads(current => current.filter(upload => upload.id !== id))
+        setActiveUploadId(current => current === id ? null : current)
+    }
+    const uploadPath = useRef(pathname)
+    useEffect(() => {
+        if (uploadPath.current !== pathname) setActiveUploadId(null)
+        uploadPath.current = pathname
+    }, [pathname])
+    useEffect(() => {
+        if (!hasUnsubmitted) return
+        const warn = event => { event.preventDefault(); event.returnValue = '' }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+    }, [hasUnsubmitted])
     const [mobileOpen, setMobileOpen] = useState(false)
     const [collapsed, setCollapsed] = useState(() => {
         try {
@@ -104,8 +134,12 @@ export default function Layout({ children }) {
             /* Navigation does not depend on stored preferences. */
         }
     }
-    function logout() {
-        localStorage.clear()
+    async function logout() {
+        if (hasUnsubmitted && !window.confirm('Some files have not finished uploading. Signing out will discard these browser-held files. Sign out anyway?')) return
+        try { await authApi.logout() } catch { window.alert('Sign out could not be confirmed. Try again when connected.'); return }
+        localStorage.removeItem('pvs_token')
+        localStorage.removeItem('pvs_refresh_token')
+        localStorage.removeItem('pvs_user')
         setMobileOpen(false)
         navigate('/login')
     }
@@ -171,6 +205,7 @@ export default function Layout({ children }) {
         )
     }
     return (
+        <UploadContext.Provider value={{ openUpload, uploadVersion }}>
         <div className={`app-shell${collapsed ? ' app-shell--compact' : ''}`}>
             <a className="skip-link" href="#main-content">
                 Skip to content
@@ -235,9 +270,12 @@ export default function Layout({ children }) {
                 tabIndex={-1}
                 className={`page-root${pathname.startsWith('/review/') ? ' page-root--flush' : ''}`}
             >
+                <SavedJobs />
                 <PageErrorBoundary resetKey={pathname}>{children}</PageErrorBoundary>
             </main>
+            <Suspense fallback={null}><div className="statement-imports">{uploads.map(({ id }) => <StatementUpload key={id} uploadId={id} minimized={activeUploadId !== id} onPendingChange={pendingUpload} onMinimize={() => setActiveUploadId(null)} onRestore={() => setActiveUploadId(id)} onClose={() => closeUpload(id)} onSuccess={() => setUploadVersion(version => version + 1)} />)}</div></Suspense>
         </div>
+        </UploadContext.Provider>
     )
 }
 Layout.propTypes = { children: PropTypes.node }

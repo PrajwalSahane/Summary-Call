@@ -30,7 +30,27 @@ async def _record_job_outcome(job_id, status, reason=None):
         logging.getLogger(__name__).warning('processing_diagnostics_outcome_failed')
 
 
-def source_pages(raw, filename):
+def _authenticate_pdf(pdf, password):
+    if len(password) > 1024:
+        raise HTTPException(422, 'PDF password is too long')
+    if pdf.needs_pass and not pdf.authenticate(password):
+        code = 'pdf_password_incorrect' if password else 'pdf_password_required'
+        message = 'Incorrect PDF password. Enter the correct password and retry.' if password else 'Enter the PDF password and retry.'
+        raise HTTPException(422, detail={'code': code, 'message': message, 'action': 'enter_password'})
+
+
+def _unlock_pdf(raw, password):
+    with fitz.open(stream=raw, filetype='pdf') as pdf:
+        if not pdf.needs_pass:
+            return raw
+        _authenticate_pdf(pdf, password)
+        unlocked = pdf.tobytes(encryption=fitz.PDF_ENCRYPT_NONE, deflate=True, no_new_id=True)
+    if len(unlocked) > MAX_FILE_BYTES:
+        raise HTTPException(413, 'File exceeds 25 MiB')
+    return unlocked
+
+
+def source_pages(raw, filename, pdf_password=''):
     if len(raw) > MAX_FILE_BYTES:
         raise HTTPException(413, 'File exceeds 25 MiB')
     if not raw:
@@ -39,8 +59,7 @@ def source_pages(raw, filename):
     if extension == '.pdf':
         try:
             with fitz.open(stream=raw, filetype='pdf') as pdf:
-                if pdf.needs_pass:
-                    raise HTTPException(422, 'Password-protected PDF is unsupported')
+                _authenticate_pdf(pdf, pdf_password)
                 pages = len(pdf)
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(422, 'Invalid PDF') from exc
@@ -50,7 +69,7 @@ def source_pages(raw, filename):
     return 1 if extension in ('.png', '.jpg', '.jpeg') else 0
 
 
-async def read_files(files):
+async def read_files(files, pdf_password=''):
     if not 1 <= len(files) <= 10:
         raise HTTPException(413, 'Upload between one and ten files')
     result, size, pages = [], 0, 0
@@ -59,7 +78,7 @@ async def read_files(files):
         filename = Path((file.filename or 'upload').replace('\\', '/')).name
         if Path(filename).suffix.lower() not in SUPPORTED_SUFFIXES:
             raise HTTPException(422, 'Upload a PDF, XLSX, XLS or CSV bank statement')
-        pages += await asyncio.to_thread(source_pages, raw, filename)
+        pages += await asyncio.to_thread(source_pages, raw, filename, pdf_password)
         size += len(raw)
         if size > MAX_REQUEST_BYTES:
             raise HTTPException(413, 'Request exceeds 100 MiB')
@@ -86,6 +105,13 @@ async def persist(job, payload):
         results = []
         for item in payload:
             result = await database.create_statement(job['company_id'], **item)
+            manifest = ent.json_value(job.get('input_manifest')) or {}
+            source = (manifest.get('files') or [])[len(results)] if manifest.get('files') else None
+            if source:
+                async with ent.connection(await _get_pool()) as conn:
+                    await conn.execute('UPDATE statements SET original_source=$2,original_source_sha256=$3,processing_job_id=$4 WHERE id=$1',
+                        result['id'],source.get('original_path',source['path']),source.get('original_sha256',source['sha256']),job['id'])
+                    await conn.execute('UPDATE provider_attempts SET statement_id=$2 WHERE job_id=$1 AND statement_id IS NULL',job['id'],result['id'])
             results.append(dict(result, status='complete', file=item['file_name']))
         return results
     raise HTTPException(409, 'Unsupported job type')
@@ -107,7 +133,7 @@ async def run(pool, job, extract):
             durably_complete = result.get('status') == 'complete'
             await _record_job_outcome(job['id'], result.get('status', 'complete'), result.get('error_code'))
             if result['status'] == 'failed' and job['kind'] == 'bank':
-                cleanup_bank_sources(job['id'])
+                await cleanup_unreferenced_sources(pool, job['id'])
             return result
     except BaseException as exc:
         stop.set()
@@ -118,15 +144,21 @@ async def run(pool, job, extract):
         except Exception as status_error:
             log_failure(job, status_error, describe_failure(status_error), event='processing_failure_status_write_failed')
         log_failure(failed_job or job, exc, failure)
-        durable_state = (failed_job or job).get('state') if isinstance(failed_job or job, dict) else None
+        durable_state = failed_job.get('state') if isinstance(failed_job, dict) else None
+        if durable_state is None and pool is not None:
+            try:
+                async with pool.acquire() as conn:
+                    durable_state = await conn.fetchval('SELECT state FROM billing_jobs WHERE id=$1', job['id'])
+            except Exception as status_error:
+                log_failure(job, status_error, describe_failure(status_error), event='processing_state_unknown_source_retained')
         if durably_complete or durable_state == 'complete':
             await _record_job_outcome(job['id'], 'complete')
         else:
             await _record_job_outcome(job['id'], 'cancelled' if isinstance(exc, asyncio.CancelledError) else 'failed',
                                       failure.get('error_code'))
-        if job['kind'] == 'bank' and not durably_complete and durable_state != 'complete':
+        if job['kind'] == 'bank' and not job.get('input_manifest') and not durably_complete and durable_state in ('failed', 'expired', 'cancelled'):
             try:
-                cleanup_bank_sources(job['id'])
+                await cleanup_unreferenced_sources(pool, job['id'])
             except OSError as cleanup_error:
                 log_failure(job, cleanup_error, describe_failure(cleanup_error), event='processing_source_cleanup_failed')
         raise
@@ -143,7 +175,7 @@ async def background(pool, job, extract):
         pass
 
 
-async def extract_bank(files, company, bank_name, directory, extractor, parser, match, job_id):
+async def extract_bank(files, company, bank_name, directory, extractor, parser, match, job_id, *, pdf_password=''):
     batch = []
     records = 0
     try:
@@ -156,7 +188,11 @@ async def extract_bank(files, company, bank_name, directory, extractor, parser, 
             import uuid
             stored = f'billing-{job_id}-{uuid.uuid4().hex}_{stored}'
             path = os.path.join(directory, stored)
-            await asyncio.to_thread(write_source, path, raw)
+            prepared = await asyncio.to_thread(_unlock_pdf, raw, pdf_password) if pdf_password and filename.lower().endswith('.pdf') else raw
+            if prepared is not raw:
+                # Retain the exact encrypted upload; downstream tools use the unlocked copy.
+                await asyncio.to_thread(write_source, path + '.encrypted', raw)
+            await asyncio.to_thread(write_source, path, prepared)
             if filename.lower().endswith('.pdf'):
                 payload = await extractor(path, bank_name, company, stored, job_id=job_id)
             else:
@@ -178,12 +214,16 @@ async def extract_bank(files, company, bank_name, directory, extractor, parser, 
                 'odl_layout': payload.get('odl_layout')})
         return batch
     except BaseException:
+        from accounting.durable_jobs import current_job
+        if current_job.get():
+            raise
         sources = [Path(directory, item['file_name']) for item in batch]
         if 'path' in locals():
             sources.append(Path(path))
         for source in sources:
             try:
                 source.unlink(missing_ok=True)
+                Path(str(source) + '.encrypted').unlink(missing_ok=True)
             except OSError as cleanup_error:
                 log_failure({'id': job_id, 'company_id': company}, cleanup_error,
                             describe_failure(cleanup_error), event='processing_source_cleanup_failed')
@@ -200,3 +240,19 @@ def cleanup_bank_sources(job_id):
     for path in directory.glob(f'billing-{canonical}-*'):
         if path.is_file():
             path.unlink(missing_ok=True)
+
+
+async def cleanup_unreferenced_sources(pool, job_id):
+    """Delete only terminal-job files after checking durable references under lock."""
+    if pool is None:
+        return False
+    async with pool.acquire() as conn, conn.transaction():
+        job = await conn.fetchrow('SELECT state FROM billing_jobs WHERE id=$1 FOR UPDATE', job_id)
+        if not job or job['state'] not in ('failed', 'expired', 'cancelled', 'complete'):
+            return False
+        if job['state']=='complete' and not await conn.fetchval("SELECT 1 FROM statements WHERE starts_with(file_name,$1) AND source_purged_at IS NOT NULL LIMIT 1",f'billing-{job_id}-'):
+            return False
+        if await conn.fetchval("SELECT EXISTS(SELECT 1 FROM statements WHERE (starts_with(file_name,$1) OR starts_with(original_source,$1)) AND source_purged_at IS NULL) OR EXISTS(SELECT 1 FROM billing_jobs WHERE id<>$2 AND state IN ('queued','processing','held','retry_required') AND position($1 in input_manifest::text)>0)", f'billing-{job_id}-',job_id):
+            return False
+        await asyncio.to_thread(cleanup_bank_sources, job_id)
+        return True

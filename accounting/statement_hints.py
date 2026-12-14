@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from accounting.statement_fields import lines, parse_date, parse_money
+from accounting.statement_fields import lines, parse_date, parse_money, row_has_date
 from accounting.statement_layout import _body_centers, _header_columns, _resolve_columns, heading
 
 ROLE = Literal['date', 'posting_date', 'value_date', 'description', 'reference', 'transaction_id', 'cheque_number',
@@ -69,9 +69,103 @@ def identify_words(words, sha, number):
     return words
 
 
+def row_has_date(row, *, max_gap=12):
+    """A date may be split across adjacent words ("Apr", "1,", "2026" / "1st", "Apr", "2026")."""
+    from accounting.statement_fields import row_has_date as _shared
+    return _shared(row, max_gap=max_gap)
+    if any(parse_date(w['text']) for w in row):
+        return True
+    ordered = sorted(row, key=lambda w: w['x0'])
+    for size in (2, 3):
+        for i in range(len(ordered) - size + 1):
+            window = ordered[i:i + size]
+            if all(b['x0'] - a['x1'] <= max_gap for a, b in zip(window, window[1:])) and parse_date(' '.join(w['text'] for w in window)):
+                return True
+    return False
+
+
 def financial_line(row):
-    return any(parse_date(w['text']) for w in row) and any(
+    return row_has_date(row) and any(
         parse_money(w['text']) is not None and re.search(r'\d[,.]\d', w['text']) for w in row)
+
+
+_DATE_PREPOSITIONS = ('on', 'of', 'at', 'dated', 'till', 'until', 'upto')
+
+
+def date_window(row, index, limit=4):
+    """End (exclusive) of a printed date starting at row[index]; a trailing colon is punctuation."""
+    for end in range(min(len(row), index + limit), index, -1):
+        if parse_date(' '.join(w['text'] for w in row[index:end]).rstrip(':;,')):
+            return end
+    return None
+
+
+def qualifying_date(label, row, index):
+    """End of a date that qualifies a balance label ("... as on 30 Apr 2026: 1,000.00"), else None.
+
+    The date belongs to the label (not the value) when the label ends in "on/of/at/dated" and a
+    money value still follows on the same line."""
+    if not label or label[-1]['text'].lower().strip(':') not in _DATE_PREPOSITIONS:
+        return None
+    end = date_window(row, index)
+    if end and any(parse_money(w['text']) is not None for w in row[end:]):
+        return end
+    return None
+
+
+def label_date(words):
+    """The date printed inside a label, as a datetime.date, or None."""
+    from datetime import datetime
+    for index in range(len(words)):
+        end = date_window(words, index)
+        if end:
+            try:
+                return datetime.strptime(parse_date(' '.join(w['text'] for w in words[index:end]).rstrip(':;,')), '%d/%m/%Y').date()
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
+def transaction_dates(evidence):
+    """Dates of the printed transaction rows (first date on each financial line)."""
+    from datetime import datetime
+    found = []
+    for page in evidence['pages']:
+        for row in lines(page['words']):
+            if not financial_line(row):
+                continue
+            row = sorted(row, key=lambda w: w['x0'])
+            for index in range(len(row)):
+                end = date_window(row, index, 3)
+                if end:
+                    try:
+                        found.append(datetime.strptime(parse_date(' '.join(w['text'] for w in row[index:end]).rstrip(':;,')), '%d/%m/%Y').date())
+                    except (TypeError, ValueError):
+                        pass
+                    break
+    return found
+
+
+def intermediate_summary_ids(evidence):
+    """Running / per-page subtotals: one "total" label repeated on several pages with different values.
+
+    A statement-wide total is printed once (or repeated unchanged); a label that recurs with changing
+    values is an intermediate figure the local reader reconciles page by page."""
+    seen = {}
+    for page in evidence['pages']:
+        for row in lines(page['words']):
+            if financial_line(row):
+                continue
+            values = tuple(w['text'] for w in row if parse_money(w['text']) is not None and re.search(r'\d[,.]\d', w['text']))
+            first = next((i for i, w in enumerate(row) if parse_money(w['text']) is not None), len(row))
+            key = ' '.join(re.sub(r'[^a-z]+', '', w['text'].lower()) for w in row[:first]).strip()
+            if values and re.search(r'\btotals?\b', key) and not re.search(r'opening|closing', key):
+                seen.setdefault(key, []).append((page['page'], values, [w['id'] for w in row]))
+    result = set()
+    for rows in seen.values():
+        if len({page for page, _, _ in rows}) >= 2 and len({values for _, values, _ in rows}) >= 2:
+            result.update(i for _, _, ids in rows for i in ids)
+    return result
 
 
 def heading_cells(words, ids):
@@ -110,6 +204,7 @@ def summary_context(evidence):
     # These figures remain in the PDF and are checked on every page by the assembler.
     excluded = {w['id'] for page in evidence['pages'] for row in lines(page['words'])
                 if local_summary_label(' '.join(w['text'] for w in row)) for w in row}
+    excluded |= intermediate_summary_ids(evidence)
     summaries = [{**region, 'word_ids': [i for i in region['word_ids'] if i not in excluded]}
                  for region in evidence['summaries']]
     return {**evidence, 'summary_mode': True, 'summaries': [r for r in summaries if r['word_ids']]}
@@ -147,6 +242,11 @@ def summary_cells(evidence, regions):
             for index, word in enumerate(row):
                 if index in consumed:
                     continue
+                date_end = qualifying_date(label, row, index)
+                if date_end:
+                    label.extend(row[index:date_end])
+                    consumed.update(range(index + 1, date_end))
+                    continue
                 if parse_money(word['text']) is None:
                     label.append(word)
                     continue
@@ -175,17 +275,49 @@ def pagination(row):
                              ' '.join(w['text'] for w in row), re.I))
 
 
+_CARRY_LABEL = re.compile(r'(?:balance\s+)?(?:b/?f|brought\s+forward|opening\s+balance|balance\s+brought\s+forward)\b', re.I)
+
+
+def carried_balance_line(row):
+    """A brought-forward balance line: a carry label and one amount, no date."""
+    if row_has_date(row):
+        return False
+    money = [w for w in row if parse_money(w['text']) is not None and re.search(r'\d[,.]\d', w['text'])]
+    label = ' '.join(w['text'] for w in row if w not in money).strip(' :')
+    return len(money) == 1 and bool(_CARRY_LABEL.fullmatch(label))
+
+
+def pagination_span(row):
+    """Indices of an embedded "Page N of M" / "Page N / M" marker inside a longer line."""
+    texts = [w['text'] for w in row]
+    for start, text in enumerate(texts):
+        if not re.fullmatch(r'(?:page|folio)', text, re.I):
+            continue
+        for end in range(min(len(row), start + 6), start + 1, -1):
+            # An embedded marker needs its printed total ("of M" / "/ M").
+            if pagination(row[start:end]) and re.search(r'(?:of|/)\s*\d+\s*$', ' '.join(w['text'] for w in row[start:end]), re.I):
+                return start, end
+    return None
+
+
 def document_cells(evidence):
     """Find label/value pairs outside transaction bodies, including unknown labels."""
     result = []
     marker = r'[+\-−]|DR|CR|INR|Rs\.?|₹'
     summary_labels = {i for pair in summary_cells(evidence, evidence['summaries']) for i in pair['label_ids']}
+    inherited_top = None
     for page in evidence['pages']:
         words = page['words']
         grouped = lines(words)
         heading_ids = {i for h in evidence['headers'] if h['page'] == page['page'] for i in h['header_ids']}
         header_top = min((w['top'] for w in words if w['id'] in heading_ids), default=page['height'])
         financial = [row for row in grouped if financial_line(row)]
+        if heading_ids:
+            inherited_top = header_top / page['height']
+        elif financial and inherited_top is not None:
+            # A continued page without a repeated heading keeps the body band of
+            # the page it continues; narration there is not document metadata.
+            header_top = min(inherited_top * page['height'], min(w['top'] for w in financial[0]))
         last_bottom = max((w['bottom'] for row in financial for w in row), default=page['height'])
         for row in grouped:
             if any(w['id'] in heading_ids for w in row) or financial_line(row) or row[0]['text'].lower() == 'continuation:':
@@ -196,6 +328,15 @@ def document_cells(evidence):
                 continue
             if not (max(w['bottom'] for w in row) < header_top or min(w['top'] for w in row) >= last_bottom + 16):
                 continue
+            # Only outside the transaction body: narration may contain "FOLIO 123".
+            embedded = pagination_span(row)
+            if embedded:
+                marker_words = row[embedded[0]:embedded[1]]
+                result.append({'label': ' '.join(w['text'] for w in marker_words), 'label_ids': [w['id'] for w in marker_words],
+                               'value': '', 'value_ids': [], 'kind': 'pagination'})
+                row = row[:embedded[0]] + row[embedded[1]:]
+                if not row:
+                    continue
             if (min(w['top'] for w in row) >= last_bottom + max(32, 3 * max(w['bottom'] - w['top'] for w in row))
                     and not any(w['id'] in summary_labels or parse_money(w['text']) is not None
                                 or parse_date(w['text']) for w in row)):
@@ -223,6 +364,11 @@ def document_cells(evidence):
             label, index = [], 0
             while index < len(row):
                 word = row[index]
+                qualified = qualifying_date(label, row, index)
+                if qualified:
+                    label.extend(row[index:qualified])
+                    index = qualified
+                    continue
                 date_end = next((end for end in range(min(len(row), index + 4), index, -1)
                                  if parse_date(' '.join(w['text'] for w in row[index:end]))), None)
                 is_date = date_end is not None
@@ -289,6 +435,8 @@ def regions(words, width, number, tables=()):
                 continue
             if financial_line(prior) or min(w['top'] for w in row) - max(w['bottom'] for w in prior) > 65:
                 break
+            if carried_balance_line(prior):
+                continue  # A B/F line between the heading and the first row is not a heading.
             if any(re.search(r'\d', w['text']) for w in prior):
                 if max(w['x1'] for w in prior) - min(w['x0'] for w in prior) < width * .3:
                     continue  # A narrow reference/narration continuation is not a heading.
@@ -482,6 +630,13 @@ def validated_hints(evidence, responses):
     by_region = {r['region_id']: r for r in evidence['headers']}
     words = {w['id']: w for p in evidence['pages'] for w in p['words']}
     summary_ids = {i for r in evidence['summaries'] for i in r['word_ids']}
+    # In-table carry-forward / page-total lines are reconciled by the local reader
+    # with zero tolerance; the model need not claim them as document summaries.
+    reader_checked = {i for r in evidence['summaries']
+                      if re.search(r'carried|brought|\bb/?f\b|\bc/?f\b|page\s+total|transaction\s+total|sub\s*total',
+                                   ' '.join(words[j]['text'] for j in r['word_ids'] if j in words), re.I)
+                      for i in r['word_ids']}
+    intermediate = intermediate_summary_ids(evidence)
     pairs = summary_cells(evidence, evidence['summaries'])
     extra_pairs = document_cells(evidence)
     extra_ids = {i for pair in extra_pairs for i in pair['label_ids'] + pair['value_ids']}
@@ -529,11 +684,27 @@ def validated_hints(evidence, responses):
             selected = [words[i] for i in ids]
             if len({w['_page'] for w in selected}) != 1 or max(w['bottom'] for w in selected) - min(w['top'] for w in selected) > 55:
                 raise ValueError('disconnected_summary_evidence')
-            if any(parse_date(w['text']) for w in selected):
+            # A date printed inside a balance label ("as on 30/04/2026") qualifies the label; any other date is a row.
+            label_dates = {i for k, i in enumerate(item.label_ids)
+                           if k and words[item.label_ids[k - 1]]['text'].lower().strip(':') in _DATE_PREPOSITIONS}
+            if any(parse_date(w['text']) and w['id'] not in label_dates for w in selected):
                 raise ValueError('transaction_is_not_summary')
             label = ' '.join(words[i]['text'] for i in item.label_ids)
+            if intermediate & set(ids):
+                raise ValueError('intermediate_summary_is_not_document_total')
+            if (re.search(r'\bopening\b', label, re.I) and item.field == 'closing_balance'
+                    or re.search(r'\bclosing\b', label, re.I) and item.field == 'opening_balance'):
+                raise ValueError('contradicts_summary_label')
+            if item.field in ('opening_balance', 'closing_balance') and not re.search(r'opening|closing', label, re.I):
+                # A bare date-qualified "Balance as on <date>" must agree with where it sits in the period.
+                when, dates = label_date([words[i] for i in item.label_ids]), transaction_dates(evidence)
+                if when and dates and (item.field == 'opening_balance' and when > min(dates)
+                                       or item.field == 'closing_balance' and when < max(dates)):
+                    raise ValueError('contradicts_balance_date')
             structural = any(item.label_ids == pair['label_ids'] and item.value_ids == pair['value_ids'] for pair in extra_pairs)
-            if not structural and not re.search(r'opening|closing|ending|total|aggregate|turnover|brought|carried', label, re.I):
+            if not structural and not re.search(r'opening|closing|ending|total|aggregate|turnover|brought|carried|'
+                                                r'\b(?:debits|credits|withdrawals|deposits)\b|\b(?:dr|cr|debit|credit)\.?\s*(?:count|total)s?\b|'
+                                                r'\bbalance\s+as\s+(?:on|of|at)\b', label, re.I):
                 raise ValueError('not_printed_summary_label')
             if item.scope == 'document' and re.search(r'page|cumulative|brought|carried|\bb/?f\b|\bc/?f\b', label, re.I):
                 raise ValueError('wrong_summary_scope')
@@ -575,7 +746,7 @@ def validated_hints(evidence, responses):
             label = ' '.join(_tokens(' '.join(words[i]['text'] for i in item.label_ids)))
             known = next((field for field, labels in LABELS.items() if label in labels), None)
             if known and known != item.field and not (known == 'boundary' and item.field == 'currency' and label == 'currency'):
-                raise ValueError('contradicts_metadata_label')
+                continue  # Drop this grounded-but-mislabelled metadata item; never use it.
             value_words = [words[i] for i in item.value_ids]
             raw = ' '.join(w['text'] for w in value_words)
             if currency_word(raw) and item.field != 'currency':
@@ -585,19 +756,24 @@ def validated_hints(evidence, responses):
                     raise ValueError('unsupported_currency')
                 value = 'INR'
             else:
+                # Optional metadata that fails validation is dropped (never trusted),
+                # instead of discarding every grounded summary in the response.
                 if item.field == 'account_number' and not re.fullmatch(r'[A-Za-z\d*•\s-]+', raw):
-                    raise ValueError('invalid_metadata_value')
+                    continue
                 value = _value(value_words, item.field)
                 if item.field in ('period', 'statement_start_date', 'statement_end_date'):
                     if not value or len(value) != (2 if item.field == 'period' else 1):
-                        raise ValueError('invalid_metadata_value')
+                        continue
                 if value in (None, '', []):
-                    raise ValueError('invalid_metadata_value')
+                    continue
             if claimed_values & set(item.value_ids):
                 raise ValueError('overlapping_metadata_values')
             claimed_values.update(item.value_ids)
             metadata.append({**item.model_dump(), 'value': value, 'page': value_words[0]['_page']})
-    required_values = {i for i in summary_ids if parse_money(words[i]['text']) is not None}
+    # Numbers inside a date-qualified label ("as on 30 Apr 2026") are part of the label, not values.
+    label_words = {i for pair in pairs + extra_pairs for i in pair['label_ids']}
+    required_values = {i for i in summary_ids if parse_money(words[i]['text']) is not None
+                       and i not in reader_checked and i not in label_words}
     if not required_values <= claimed_values:
         raise ValueError('uninterpreted_summary_value')
     return {'source_sha256': evidence['source_sha256'], 'layouts': layouts, 'summaries': summaries,
@@ -605,9 +781,9 @@ def validated_hints(evidence, responses):
 
 
 def merge_metadata(meta, hints):
-    from accounting.statement_metadata import record_metadata
+    from accounting.statement_metadata import clean_text_metadata, record_metadata
     for item in hints.get('metadata', []):
-        field, value = item['field'], item['value']
+        field, value = item['field'], clean_text_metadata(item['field'], item['value'])
         if field == 'period':
             record_metadata(meta, 'statement_start_date', value[0])
             record_metadata(meta, 'statement_end_date', value[1])

@@ -34,3 +34,8 @@ test('bank posting selects only verified rows that have not been posted', () => 
     assert.deepEqual(eligibleBankRows(rows).map(x=>x.id),[1])
     assert.equal(rows[1].verified,false)
 })
+
+test('master opening balance preserves paise above the JavaScript safe integer range', () => {
+    assert.ok(masterXml({ ...base, openingBalance: '90071992547409.93' }).includes('<OPENINGBALANCE>90071992547409.93</OPENINGBALANCE>'))
+    assert.throws(() => masterXml({ ...base, openingBalance: '1.005' }), /decimal|precision|amount|money/i)
+})

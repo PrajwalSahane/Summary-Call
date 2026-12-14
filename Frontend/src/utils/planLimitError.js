@@ -23,11 +23,22 @@ export function planLimitRowCopy(err) {
             concurrency: 'Another import is still in progress. Please wait a few minutes before trying again.',
             daily_attempts: 'You have reached today’s import allowance. Please try again tomorrow.',
             daily_pages: err?.action === 'split_upload'
-                ? 'These files exceed your daily page allowance. Upload fewer pages at a time.'
+                ? 'These files exceed your daily uploaded source page allowance. Upload fewer pages at a time.'
                 : 'You have reached today’s page allowance. Upload fewer pages or try again tomorrow.',
             pending_storage: 'Review your pending imports in Billing & usage to make room for more statements.',
         }
         return { title: 'Import allowance reached', detail: details[err?.detail?.reason] || 'Please wait before trying again, or check your allowance in Billing & usage.' }
+    }
+    if (['pdf_password_required', 'pdf_password_incorrect'].includes(err?.code)) {
+        return { title: err.code === 'pdf_password_required' ? 'PDF password required' : 'Incorrect PDF password',
+            detail: 'Enter the PDF password below, then select Retry.' }
+    }
+    if (err?.code === 'full_ai_extraction_disabled') {
+        return { title: 'Local extraction needs review',
+            detail: 'Full-AI extraction is temporarily paused. This statement needs a local parser review before it can be imported.' }
+    }
+    if (err?.action === 'review_jobs') {
+        return { title: 'Processing needs attention', detail: 'Open Saved processing jobs to review this attempt. Retrying saved input requires confirmation because another provider charge is possible.' }
     }
     if (err?.code === 'processing_interrupted') {
         return { title: 'Import interrupted', detail: 'We could not confirm completion. Wait five minutes, then retry to check your statement.' }
@@ -47,7 +58,7 @@ export function planLimitRowCopy(err) {
     const fileErrors = {
         'File exceeds 25 MiB': 'Choose a file of up to 25 MiB.',
         'File is empty': 'This file is empty. Choose a statement downloaded from your bank.',
-        'Password-protected PDF is unsupported': 'Remove the PDF password, then upload it again.',
+        'PDF password is too long': 'Use a PDF password of up to 1,024 characters.',
         'Invalid PDF': 'This PDF could not be opened. Download a fresh copy from your bank.',
         'Limit each PDF to 500 pages': 'Split this PDF into files of up to 500 pages each.',
     }

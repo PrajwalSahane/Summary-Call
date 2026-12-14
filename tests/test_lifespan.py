@@ -8,7 +8,7 @@ from accounting import storage
 
 
 @pytest.mark.parametrize('failure', [None, 'startup', 'request', 'worker'])
-async def test_lifespan_closes_database_even_on_failure(monkeypatch, failure):
+async def test_lifespan_closes_database_even_on_failure(monkeypatch, failure, billing_db):
     main = importlib.import_module('main')
     events = []
 
@@ -34,6 +34,12 @@ async def test_lifespan_closes_database_even_on_failure(monkeypatch, failure):
     monkeypatch.setattr(main.database, 'init_db', initialize)
     monkeypatch.setattr(main.database, 'close_pool', close)
     monkeypatch.setattr(main.billing_service, 'worker', worker)
+    from unittest.mock import AsyncMock
+    from accounting import durable_jobs
+    monkeypatch.setattr(main,'accounting_pool',AsyncMock(return_value=billing_db.pool))
+    async def process_worker(pool):
+        await asyncio.Event().wait()
+    monkeypatch.setattr(durable_jobs,'worker',process_worker)
 
     async def run():
         async with main.lifespan(main.app):

@@ -109,3 +109,6 @@
 }
 .statement-import .btn-secondary { color: var(--text-1); background: var(--surface); border: 1px solid var(--border-2); box-shadow: var(--shadow-sm); }
 .statement-import .btn-secondary:hover:not(:disabled) { border-color: var(--indigo); background: var(--indigo-soft); }
+
+.import-pdf-password { display: grid; gap: 5px; margin-top: 10px; max-width: 320px; color: var(--text-2); font-size: 12px; }
+.import-pdf-password input { width: 100%; min-width: 0; box-sizing: border-box; }

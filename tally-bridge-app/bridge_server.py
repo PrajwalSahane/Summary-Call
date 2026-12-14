@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 import httpx
 from posting_journal import reserve as reserve_posting, finish as finish_posting, lookup as lookup_posting, release_unsent, PostingConflict
 from fastapi import Body, FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -98,7 +99,7 @@ _LIST_OF_COMPANIES_DATA_XML = """<?xml version="1.0" encoding="utf-8"?>
 
 def _check_token(authorization: Optional[str], x_token: Optional[str]) -> None:
     if not BRIDGE_TOKEN:
-        return
+        raise HTTPException(503, "Bridge pairing is not configured")
     bearer = None
     if authorization and authorization.lower().startswith("bearer "):
         bearer = authorization[7:].strip()
@@ -239,18 +240,27 @@ def _interpret_tally_import_response(
 
 
 def _bridge_cors_origins() -> list[str]:
-    """Browser origins allowed to call the local bridge.
-
-    Defaults to ``*`` (the bridge's real auth is the shared token + loopback
-    binding), but can be locked to the app origin via TALLY_BRIDGE_ALLOW_ORIGINS.
-    """
-    raw = (os.environ.get("TALLY_BRIDGE_ALLOW_ORIGINS") or "").strip()
-    if not raw or raw == "*":
-        return ["*"]
-    return [o.strip() for o in raw.split(",") if o.strip()]
+    raw = os.environ.get('TALLY_BRIDGE_ALLOW_ORIGINS') or 'https://godvalley.ai,https://www.godvalley.ai,http://localhost:5173,http://127.0.0.1:5173'
+    origins = [value.strip().rstrip('/') for value in raw.split(',') if value.strip()]
+    if '*' in origins:
+        raise RuntimeError('Bridge origins must be explicit')
+    return origins
 
 
-app = FastAPI(title="GodValley Tally Bridge", version="1.0.0")
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def bridge_lifespan(app):
+    from cloud_posting import retry_results
+    task=asyncio.create_task(retry_results())
+    try:yield
+    finally:
+        task.cancel()
+        await asyncio.gather(task,return_exceptions=True)
+
+
+app = FastAPI(lifespan=bridge_lifespan,title="GodValley Tally Bridge", version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_bridge_cors_origins(),
@@ -259,6 +269,49 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["*"],
 )
+
+
+@app.middleware('http')
+async def trusted_origin(request,call_next):
+    origin=request.headers.get('origin')
+    if origin and origin.rstrip('/') not in _bridge_cors_origins():
+        return JSONResponse({'detail':'Origin is not allowed'},status_code=403)
+    return await call_next(request)
+
+
+class EnrollBody(BaseModel):
+    origin: str
+    token: str = Field(min_length=32,max_length=256)
+    name: str = Field(default='Windows bridge',min_length=1,max_length=100)
+
+
+@app.get('/bridge/identity')
+async def bridge_identity(authorization:str|None=Header(None)):
+    _check_token(authorization,None)
+    from cloud_posting import credentials
+    config=credentials()
+    return {'bridge_id':config['bridge_id'],'origin':config['origin'],'protocol':2}
+
+
+@app.post('/bridge/enroll')
+async def enroll_bridge(body:EnrollBody,authorization:str|None=Header(None)):
+    _check_token(authorization,None)
+    from cloud_posting import enroll
+    return await enroll(body.origin,body.token,body.name,_bridge_cors_origins())
+
+
+@app.post('/tally/posting/{token}')
+async def post_batch(token:str,authorization:str|None=Header(None)):
+    _check_token(authorization,None)
+    from uuid import UUID
+    try:
+        UUID(token)
+    except ValueError:
+        raise HTTPException(422,'Invalid posting batch') from None
+    from cloud_posting import post
+    async def execute(xml,url):
+        return await _execute_import(ImportBody(xml=xml,tally_url=url,import_kind='vouchers'))
+    return await post(token,execute)
 
 
 class ImportBody(BaseModel):
@@ -279,9 +332,9 @@ def health():
     return {
         "ok": True,
         "service": "pvs-tally-bridge",
-        "version": "1.0.0",
-        "default_tally_url": DEFAULT_TALLY_URL,
-        "auth_required": bool(BRIDGE_TOKEN),
+        "version": "2.0.0",
+        "protocol": 2,
+        "auth_required": True,
     }
 
 
@@ -339,6 +392,12 @@ async def tally_import(
     x_tally_bridge_token: Optional[str] = Header(None, alias="X-Tally-Bridge-Token"),
 ):
     _check_token(authorization, x_tally_bridge_token)
+    if '<VOUCHER' in body.xml.upper():
+        raise HTTPException(403,'Vouchers require an enrolled cloud posting batch')
+    return await _execute_import(body)
+
+
+async def _execute_import(body):
     xml = (body.xml or "").strip()
     if not xml.startswith("<?xml") and not xml.startswith("<ENVELOPE"):
         raise HTTPException(status_code=400, detail="Body.xml must be Tally import XML.")
@@ -1648,6 +1707,12 @@ async def tally_ledger_balance(
 
 def main():
     import uvicorn
+    global BRIDGE_TOKEN
+    if not ipaddress.ip_address(DEFAULT_BRIDGE_HOST).is_loopback:
+        raise RuntimeError('Bridge must bind to loopback')
+    if not BRIDGE_TOKEN:
+        from app_settings import load_settings
+        BRIDGE_TOKEN = load_settings().bridge_token
 
     print(f"[GodValley Tally Bridge] http://{DEFAULT_BRIDGE_HOST}:{DEFAULT_BRIDGE_PORT}")
     print(f"[GodValley Tally Bridge] → Tally default {DEFAULT_TALLY_URL}")

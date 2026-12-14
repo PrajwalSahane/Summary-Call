@@ -2,15 +2,17 @@
 Bank Statement App — FastAPI Backend
 Includes all API routes for auth, companies, statements, transactions, tally, and AI extraction.
 """
+from accounting import auth_work
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from pydantic_core import to_jsonable_python
-from fastapi import UploadFile, HTTPException, File, Query, Header, BackgroundTasks, Body, Request
+from fastapi import UploadFile, HTTPException, File, Form, Query, Header, BackgroundTasks, Body, Request
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, ValidationError, field_validator, model_validator
+from email.headerregistry import Address
 from typing import Annotated, List, Literal, Optional
 from AI.pdf_transaction_highlight import find_highlight_rects_normalized
 from date_norm import year_month_key_from_tx_date
@@ -20,14 +22,14 @@ import asyncio
 import os
 import json
 import db as database
-from accounting import entitlements, processing, storage
+from accounting import entitlements, processing, storage, identity
 import billing_service
 import security
 import hmac
 from security_headers import RequestSizeMiddleware, SecurityHeadersMiddleware
 import uuid
-from accounting.imports import bank_import, ImportProblem
-from accounting.bank_extraction import extract_from_saved_pdf, apply_saved_ledger_mappings, _VALID_VOUCHER_TYPES
+from accounting.imports import ImportProblem
+from accounting.bank_extraction import _VALID_VOUCHER_TYPES
 from Database.supabasedb import _get_pool as accounting_pool
 from settings import get_settings
 from google.auth.transport import requests as google_requests
@@ -92,25 +94,51 @@ async def lifespan(app: FastAPI):
     configure_openrouter_logging()
     from accounting.storage import initialize as initialize_storage
     initialize_storage()
+    from accounting.operations import validate_deployment
+    validate_deployment()
     config = get_settings()
     print(f"[DB] Backend: PostgreSQL (Supabase). Pool per process: min={config.DB_POOL_MIN} max={config.DB_POOL_MAX}.")
+    tasks=[]
+    leader=None
+    pool=None
     try:
         await database.init_db()
-        worker = asyncio.create_task(billing_service.worker())
+        pool=await accounting_pool()
+        leader=await pool.acquire()
+        if not await leader.fetchval('SELECT pg_try_advisory_lock(734193024)'):
+            raise RuntimeError('Another application instance is active; replicas are unsupported')
+        app.state.checkpoint_guard=True
+        from accounting.durable_jobs import worker as process_worker
+        tasks=[asyncio.create_task(billing_service.worker()),asyncio.create_task(process_worker(pool))]
         try:
             yield
         finally:
-            worker.cancel()
-            try:
-                await worker
-            except asyncio.CancelledError:
-                pass
+            app.state.checkpoint_guard=False
+            for task in tasks:task.cancel()
+            results=await asyncio.gather(*tasks,return_exceptions=True)
+            for result in results:
+                if isinstance(result,Exception):raise result
     finally:
+        if leader:
+            await leader.execute('SELECT pg_advisory_unlock(734193024)')
+            await pool.release(leader)
         await database.close_pool()
 
 
 # ── App setup ─────────────────────────────────────────────────────────────────
 app = FastAPI(title="GodValley Accounting API", version="1.0.0", lifespan=lifespan)
+
+
+@app.middleware('http')
+async def backup_checkpoint_guard(request,call_next):
+    if request.method not in ('GET','HEAD','OPTIONS') and request.url.path.startswith('/api/'):
+        # Enabled after lifespan initializes the schema; isolated API tests omit lifespan.
+        if getattr(app.state,'checkpoint_guard',False):
+            async with (await accounting_pool()).acquire() as conn:
+                if await conn.fetchval('SELECT mutations_paused FROM operation_control WHERE id=1'):
+                    return JSONResponse({'detail':'Maintenance checkpoint in progress; retry shortly'},status_code=503,headers={'Retry-After':'30'})
+    return await call_next(request)
+
 
 _cors_allow = get_settings().cors_origins
 app.add_middleware(
@@ -157,14 +185,40 @@ def _resolve_statement_pdf_disk_path(file_name: str) -> Optional[str]:
 
 # ── Pydantic request models ────────────────────────────────────────────────────
 
-class RegisterRequest(BaseModel):
-    first_name: str
-    last_name: str
-    email: str
-    mobile: str = ""
-    password: str = Field(min_length=12, max_length=128)
-    firm_name: Optional[str] = None    # provided when creating a NEW firm
-    invite_code: Optional[str] = None  # provided when joining an existing firm
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+LastName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+FirmName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+InviteCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+
+
+class SignupFields(BaseModel):
+    first_name: Name
+    last_name: LastName = ""
+    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=254)]
+    mobile: Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)] = ""
+    firm_name: FirmName | None = None
+    invite_code: InviteCode | None = None
+
+    @field_validator('email')
+    @classmethod
+    def valid_email(cls, value):
+        try:
+            address = Address(addr_spec=value)
+            if not address.username or not address.domain or any(char.isspace() for char in value):
+                raise ValueError()
+        except ValueError:
+            raise ValueError('Enter a valid email address') from None
+        return value
+
+    @model_validator(mode='after')
+    def choose_firm(self):
+        if bool(self.firm_name) == bool(self.invite_code):
+            raise ValueError('Provide exactly one of firm_name or invite_code')
+        return self
+
+
+class RegisterRequest(SignupFields):
+    password: str | None = Field(default=None, min_length=12, max_length=128)
 
 class LoginRequest(BaseModel):
     email: str
@@ -177,10 +231,16 @@ class RefreshRequest(BaseModel):
 
 class GoogleAuthRequest(BaseModel):
     id_token: str
-    firm_name: Optional[str] = None
-    invite_code: Optional[str] = None
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
+    firm_name: FirmName | None = None
+    invite_code: InviteCode | None = None
+    first_name: Name | None = None
+    last_name: LastName | None = None
+
+    @model_validator(mode='after')
+    def one_firm_option(self):
+        if self.firm_name and self.invite_code:
+            raise ValueError('Provide exactly one of firm_name or invite_code')
+        return self
 
 
 class UserPatch(BaseModel):
@@ -230,6 +290,7 @@ class BulkUpdateRequest(BankFields):
     revisions: dict[int, int] = Field(min_length=1, max_length=100)
 
 class StatementRevalidateRequest(BaseModel):
+    expected_review_revision: int | None = Field(default=None,ge=1)
     bank_name: Optional[str] = None
     account_no: Optional[str] = None
     from_date: Optional[str] = None
@@ -240,6 +301,7 @@ class StatementRevalidateRequest(BaseModel):
     total_credits: ExactMoney | None = Field(default=None, max_digits=18, decimal_places=2)
     transaction_count: int | None = Field(default=None, strict=True, ge=0, le=1000000000)
     count_change_reason: str | None = Field(default=None, max_length=500)
+    summary_change_reason: str | None = Field(default=None,max_length=1000)
 
 class TallySyncRequest(BaseModel):
     statement_id: int
@@ -296,6 +358,12 @@ class ThemePreferenceRequest(BaseModel):
 
 # ── Root / health ─────────────────────────────────────────────────────────────
 
+@app.get('/api/ready')
+async def api_ready():
+    from accounting.operations import readiness
+    return await readiness(await accounting_pool())
+
+
 @app.get("/api/health")
 async def api_health():
     return {"ok": True}
@@ -316,18 +384,17 @@ async def _limit_auth(request: Request, account: str | None = None):
     limits = [('ip:' + client, 120 if request.url.path.endswith('/refresh') else 60, 60)]
     if account:
         limits.append(('account:' + account.strip().casefold(), 10, 300))
-    for identity, maximum, window in limits:
-        key = hmac.new(security._secret().encode(), (request.url.path + ':' + identity).encode(), 'sha256').hexdigest()
+    for attempt_identity, maximum, window in limits:
+        key = hmac.new(security._secret().encode(), (request.url.path + ':' + attempt_identity).encode(), 'sha256').hexdigest()
         if await database.consume_auth_attempt(key, window) > maximum:
             raise HTTPException(429, 'Too many sign-in attempts. Please wait and try again.', headers={'Retry-After': str(window)})
 
 async def _build_login_response(user: dict, email: str) -> dict:
     firm = await database.get_firm(user["firm_id"]) if user.get("firm_id") else None
-    token = security.create_access_token(user["id"], email, user.get("session_version", 0))
-    refresh_token = security.create_refresh_token(user["id"], email, user.get("session_version", 0))
+    token, refresh_token = await identity.issue_session(await accounting_pool(), user)
     return {
         "token": token,
-        "refresh_token": refresh_token,
+        "_refresh": refresh_token,
         "user": {
             "id": user["id"],
             "name": f"{user['first_name']} {user['last_name']}".strip(),
@@ -337,7 +404,7 @@ async def _build_login_response(user: dict, email: str) -> dict:
             "role": user["role"],
             "firm_id": user.get("firm_id"),
             "firm_name": firm["name"] if firm else None,
-            "invite_code": firm["invite_code"] if firm else None,
+
             "theme_preference": user.get("theme_preference") or "light",
         },
     }
@@ -353,38 +420,9 @@ def _check_user_active(user: dict) -> None:
 @app.post("/api/auth/register")
 async def register(req: RegisterRequest, request: Request):
     await _limit_auth(request, req.email)
-    if not req.firm_name and not req.invite_code:
-        raise HTTPException(status_code=400, detail="Provide either firm_name (to create a firm) or invite_code (to join one)")
-
-    firm_id = None
-    role = "tax_professional"
-
-    if req.firm_name:
-        # Create a new firm — this user becomes the admin
-        firm = await database.create_firm(req.firm_name.strip())
-        if "error" in firm:
-            raise HTTPException(status_code=500, detail=firm["error"])
-        firm_id = firm["id"]
-        role = "admin"
-    else:
-        # Join existing firm with invite code
-        firm = await database.get_firm_by_invite_code(req.invite_code.strip())
-        if not firm:
-            raise HTTPException(status_code=404, detail="Invalid invite code. Ask your admin for the correct code.")
-        firm_id = firm["id"]
-        role = "tax_professional"
-
-    result = await database.create_user(
-        req.first_name, req.last_name, req.email,
-        req.mobile, req.password, role, firm_id
-    )
-    if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
-
-    invite_code = firm.get("invite_code", "")
-    msg = (f"Firm '{req.firm_name}' created! Your invite code is {invite_code}"
-           if req.firm_name else "Joined firm successfully!")
-    return JSONResponse(status_code=201, content={"message": msg, "invite_code": invite_code})
+    if req.password is not None:
+        identity.password_check(req.password)
+    return JSONResponse(status_code=202, content=await identity.request_registration(await accounting_pool(),req.model_dump()))
 
 
 @app.post("/api/auth/login")
@@ -394,7 +432,21 @@ async def login(req: LoginRequest, request: Request):
     if not user:
         raise HTTPException(status_code=401, detail="Invalid email or password")
     _check_user_active(user)
-    return JSONResponse(content=await _build_login_response(user, req.email))
+    if not user.get('email_verified_at'):
+        return JSONResponse(await identity.recovery_session(await accounting_pool(),user),status_code=202)
+    return identity.response(await _build_login_response(user, req.email))
+
+
+async def _verify_google(token):
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(503,'Google Sign-In is not configured')
+    try:
+        claims = await auth_work.run(google_id_token.verify_oauth2_token,token,google_requests.Request(),GOOGLE_CLIENT_ID)
+    except ValueError:
+        raise HTTPException(401,'Invalid or expired Google token') from None
+    if not claims.get('sub') or not claims.get('email') or claims.get('email_verified') is not True:
+        raise HTTPException(400,'Google email is not verified')
+    return claims
 
 
 @app.post("/api/auth/google")
@@ -406,21 +458,8 @@ async def google_auth(req: GoogleAuthRequest, request: Request):
             detail="Google Sign-In is not configured on this server. Set GOOGLE_CLIENT_ID.",
         )
 
-    try:
-        idinfo = google_id_token.verify_oauth2_token(
-            req.id_token,
-            google_requests.Request(),
-            GOOGLE_CLIENT_ID,
-        )
-    except ValueError:
-        raise HTTPException(status_code=401, detail="Invalid or expired Google token")
-
-    google_sub = idinfo.get("sub")
-    email = (idinfo.get("email") or "").strip().lower()
-    if not google_sub or not email:
-        raise HTTPException(status_code=400, detail="Google token missing required email or subject claims")
-    if idinfo.get("email_verified") is not True:
-        raise HTTPException(status_code=400, detail="Google email is not verified")
+    idinfo = await _verify_google(req.id_token)
+    google_sub, email = idinfo['sub'], idinfo['email'].strip().lower()
 
     user = await database.get_user_by_google_sub(google_sub)
     if not user:
@@ -430,19 +469,19 @@ async def google_auth(req: GoogleAuthRequest, request: Request):
             if user.get("google_sub") not in (None, "", google_sub):
                 raise HTTPException(status_code=401, detail="Sign in with the Google account already linked to this user.")
         if user and not user.get("google_sub"):
-            if not (email.endswith("@gmail.com") or idinfo.get("hd")):
-                raise HTTPException(
-                    status_code=403,
-                    detail="Sign in with your password. This email address requires account verification before Google can be linked.",
-                )
-            link = await database.link_google_sub(user["id"], google_sub)
-            if "error" in link:
-                raise HTTPException(status_code=400, detail=link["error"])
-            user["google_sub"] = google_sub
+            raise HTTPException(409, detail={'code': 'account_link_required',
+                'message': 'Sign in with your password and verify your email before explicitly linking Google.'})
 
     if user:
         _check_user_active(user)
-        return JSONResponse(content=await _build_login_response(user, email))
+        if user.get('identity_conflict') or user.get('deleted_at'):
+            raise HTTPException(409,'Account requires operator recovery')
+        if identity.email_key(user['email']) != email:
+            raise HTTPException(409,'Google email changed; use verified account recovery')
+        async with (await accounting_pool()).acquire() as conn:
+            await conn.execute('UPDATE users SET email_verified_at=NOW() WHERE id=$1',user['id'])
+        user['email_verified_at'] = 'verified'
+        return identity.response(await _build_login_response(user, email))
 
     if not req.firm_name and not req.invite_code:
         raise HTTPException(
@@ -452,23 +491,12 @@ async def google_auth(req: GoogleAuthRequest, request: Request):
 
     firm_id = None
     role = "tax_professional"
-    firm = None
 
     if req.firm_name:
-        firm = await database.create_firm(req.firm_name.strip())
-        if "error" in firm:
-            raise HTTPException(status_code=500, detail=firm["error"])
-        firm_id = firm["id"]
         role = "admin"
     else:
-        firm = await database.get_firm_by_invite_code(req.invite_code.strip())
-        if not firm:
-            raise HTTPException(
-                status_code=404,
-                detail="Invalid invite code. Ask your admin for the correct code.",
-            )
-        firm_id = firm["id"]
-        role = "tax_professional"
+        # Consume only inside the same transaction that creates the membership.
+        role = 'tax_professional'
 
     token_name = (idinfo.get("name") or "").strip()
     first_name = (req.first_name or idinfo.get("given_name") or "").strip()
@@ -480,16 +508,20 @@ async def google_auth(req: GoogleAuthRequest, request: Request):
     if not first_name:
         first_name = email.split("@", 1)[0] or "User"
 
-    result = await database.create_user(
-        first_name,
-        last_name,
-        email,
-        "",
-        "",
-        role,
-        firm_id,
-        google_sub=google_sub,
-    )
+    try:
+        signup = SignupFields(first_name=first_name, last_name=last_name, email=email,
+                              firm_name=req.firm_name, invite_code=req.invite_code)
+    except ValidationError as exc:
+        raise HTTPException(422, detail=exc.errors(include_context=False, include_input=False)) from None
+    async with (await accounting_pool()).acquire() as conn, conn.transaction(), entitlements.bound(conn):
+        if signup.invite_code:
+            invitation = await identity.consume_invitation(conn,signup.invite_code,email)
+            firm_id = invitation['firm_id']
+        result = await database.create_user(signup.first_name,signup.last_name,signup.email,'','',role,firm_id,
+            google_sub=google_sub,new_firm_name=signup.firm_name,email_verified=True)
+        if result.get('error'):
+            raise HTTPException(409,result['error'])
+
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
 
@@ -500,28 +532,18 @@ async def google_auth(req: GoogleAuthRequest, request: Request):
     payload = await _build_login_response(user, email)
     if req.firm_name:
         payload["message"] = f"Firm '{req.firm_name.strip()}' created!"
-        payload["invite_code"] = firm.get("invite_code", "")
+
     else:
         payload["message"] = "Joined firm successfully!"
-    return JSONResponse(status_code=201, content=payload)
+    return identity.response(payload,status=201)
 
 
 @app.post("/api/auth/refresh")
-async def refresh_token(req: RefreshRequest, request: Request):
-    """Exchange a valid refresh token for a fresh access token."""
+async def refresh_token(request: Request):
     await _limit_auth(request)
-    claims = security.decode_refresh_token(security.extract_bearer(req.refresh_token) or req.refresh_token)
-    if not claims:
-        raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
-    user = await database.get_user_by_id(claims["user_id"])
-    if not security.session_matches(claims, user):
-        raise HTTPException(status_code=401, detail="Session expired. Sign in again.")
-    _check_user_active(user)
-    email = user.get("email") or claims.get("email") or ""
-    return JSONResponse(content={
-        "token": security.create_access_token(user["id"], email, user.get("session_version", 0)),
-        "refresh_token": security.create_refresh_token(user["id"], email, user.get("session_version", 0)),
-    })
+    identity.check_origin(request)
+    token, raw, remaining = await identity.rotate_session(await accounting_pool(),request.cookies.get(identity.COOKIE,''))
+    return identity.response({'token':token,'_refresh':raw},max_age=remaining)
 
 
 @app.put("/api/auth/theme")
@@ -551,7 +573,7 @@ async def _get_caller_info(authorization: Optional[str]) -> dict:
         return {"user_id": None, "firm_id": None}
     user_id = claims["user_id"]
     user = await database.get_user_by_id(user_id)
-    if not security.session_matches(claims, user):
+    if not security.session_matches(claims, user) or not await identity.session_valid(await accounting_pool(),claims):
         return {"user_id": None, "firm_id": None}
     return {"user_id": user_id, "firm_id": user.get('firm_id')}
 
@@ -774,13 +796,28 @@ async def get_statement(stmt_id: int, authorization: Optional[str] = Header(None
     row = await database.get_statement_by_id_with_company(stmt_id, info["firm_id"])
     if not row:
         raise HTTPException(status_code=404, detail="Statement not found")
+    row['validation_report_json'] = compact_report(row.get('validation_report_json'))
     return JSONResponse(content=row)
 
 
-async def _start_bank_batch(company_id, bank_name, files, authorization, request_key, background_tasks=None):
+def compact_report(value):
+    report = _parse_json_field(value)
+    def bounded(item):
+        if isinstance(item, dict):
+            result = {key: bounded(val) for key,val in item.items() if key not in ('transactions','rows','issues','source_activities','source_rows','posting_blockers')}
+            if isinstance(item.get('source_activities'),list):
+                result.update(source_activities_count=len(item['source_activities']),source_activities=bounded(item['source_activities'][:25]))
+            return result
+        if isinstance(item, list):
+            return [bounded(val) for val in item[:100]]
+        return item
+    return bounded(report)
+
+
+async def _start_bank_batch(company_id, bank_name, files, authorization, request_key, background_tasks=None, pdf_password=''):
     info = await _get_caller_info(authorization)
     await _require_company_owned(info, company_id)
-    contents, size, pages = await processing.read_files(files)
+    contents, size, pages = await processing.read_files(files, pdf_password)
     if any(os.path.splitext(name)[1].lower() not in ('.pdf', '.xlsx', '.xls', '.csv') for name, _ in contents):
         raise HTTPException(422, 'Unsupported bank statement format')
     try:
@@ -792,27 +829,23 @@ async def _start_bank_batch(company_id, bank_name, files, authorization, request
         request_key, processing.source_fingerprint(contents, [company_id, bank_name]), 'bank', pages, size)
     if not fresh:
         return JSONResponse(status_code=200 if job['state'] == 'complete' else 202, content=entitlements.public_job(job))
-    async def extract():
-        return await processing.extract_bank(contents, company_id, bank_name, DOCS_DIR,
-            extract_from_saved_pdf, bank_import, apply_saved_ledger_mappings, job['id'])
-    if background_tasks is not None:
-        background_tasks.add_task(processing.background, pool, job, extract)
-        return JSONResponse(status_code=202, content=entitlements.public_job(job))
-    result = await processing.run(pool, job, extract)
-    return JSONResponse(status_code=201 if result['status'] == 'complete' else 202, content=result)
+    from accounting.durable_jobs import enqueue
+    job = await enqueue(pool,job,contents,bank_name,pdf_password)
+    return JSONResponse(status_code=202,content=entitlements.public_job(job))
 
 
 @app.post('/api/statements/upload')
 async def upload_statement(company_id: int = Query(...), bank_name: str = Query(''), files: list[UploadFile] = File(...),
-                           authorization: Optional[str] = Header(None), idempotency_key: Optional[str] = Header(None)):
-    return await _start_bank_batch(company_id, bank_name, files, authorization, idempotency_key)
+                           authorization: Optional[str] = Header(None), idempotency_key: Optional[str] = Header(None),
+                           pdf_password: str = Form('')):
+    return await _start_bank_batch(company_id, bank_name, files, authorization, idempotency_key, pdf_password=pdf_password)
 
 
 @app.post('/api/statements/upload-async')
 async def upload_statement_async(background_tasks: BackgroundTasks, company_id: int = Query(...), bank_name: str = Query(''),
                                  files: list[UploadFile] = File(...), authorization: Optional[str] = Header(None),
-                                 idempotency_key: Optional[str] = Header(None)):
-    return await _start_bank_batch(company_id, bank_name, files, authorization, idempotency_key, background_tasks)
+                                 idempotency_key: Optional[str] = Header(None), pdf_password: str = Form('')):
+    return await _start_bank_batch(company_id, bank_name, files, authorization, idempotency_key, background_tasks, pdf_password)
 
 
 @app.get("/api/statements/{stmt_id}/processing-status")
@@ -839,14 +872,10 @@ async def statement_processing_status(
 async def remove_statement(stmt_id: int, authorization: Optional[str] = Header(None)):
     info = await _get_caller_info(authorization)
     await _require_statement_owned(info, stmt_id)
-    source = await database.get_statement_by_id_for_firm(stmt_id, info['firm_id'])
     try:
         await database.delete_statement(stmt_id)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
-    if source:
-        from accounting.extraction_diagnostics import delete_source
-        await asyncio.to_thread(delete_source, source.get('file_name') or '')
     return JSONResponse(content={"message": "Statement deleted"})
 
 
@@ -979,8 +1008,7 @@ async def post_statement_highlight_rects(
 async def get_txns(stmt_id: int, authorization: Optional[str] = Header(None)):
     info = await _get_caller_info(authorization)
     await _require_statement_owned(info, stmt_id)
-    txns = await database.get_transactions(stmt_id)
-    return JSONResponse(content=_transactions_with_sl_no(txns))
+    raise HTTPException(410,'Use the revision-bound bank-review pages or the statement CSV export')
 
 
 @app.post("/api/statements/{stmt_id}/transactions")
@@ -1066,6 +1094,9 @@ async def revalidate_statement(
     if not stmt:
         raise HTTPException(status_code=404, detail="Statement not found")
 
+    if req.expected_review_revision is not None and req.expected_review_revision != stmt.get('review_revision'):
+        raise HTTPException(409,'Statement review changed. Reload before saving summary changes.')
+
     txns = await database.get_transactions(stmt_id)
     if not txns:
         raise HTTPException(status_code=400, detail="No transactions found for this statement")
@@ -1084,13 +1115,17 @@ async def revalidate_statement(
     to_date = (req.to_date if req.to_date is not None else stmt.get("to_date") or "").strip()
 
     summary = {
-        "opening_balance": req.opening_balance if req.opening_balance is not None else prev_extracted.get("opening_balance"),
-        "closing_balance": req.closing_balance if req.closing_balance is not None else prev_extracted.get("closing_balance"),
-        "total_debits": req.total_debits if req.total_debits is not None else prev_extracted.get("total_debits"),
-        "total_credits": req.total_credits if req.total_credits is not None else prev_extracted.get("total_credits"),
+        "opening_balance": req.opening_balance if "opening_balance" in req.model_fields_set else prev_extracted.get("opening_balance"),
+        "closing_balance": req.closing_balance if "closing_balance" in req.model_fields_set else prev_extracted.get("closing_balance"),
+        "total_debits": req.total_debits if "total_debits" in req.model_fields_set else prev_extracted.get("total_debits"),
+        "total_credits": req.total_credits if "total_credits" in req.model_fields_set else prev_extracted.get("total_credits"),
         "transaction_count": count,
         **{key: prev_extracted[key] for key in ('debit_count', 'credit_count') if key in prev_extracted},
     }
+
+    cleared = [k for k in ('opening_balance','closing_balance','total_debits','total_credits') if summary.get(k) is None and prev_extracted.get(k) is not None]
+    if cleared and len((req.summary_change_reason or '').strip()) < 8:
+        raise HTTPException(422,'Explain why a previously extracted summary value is being cleared after checking the source.')
 
     validator_rows = []
     for t in txns:
@@ -1117,6 +1152,20 @@ async def revalidate_statement(
     validation = bank_review.revalidate_transactions(validator_rows, summary, raw.get("statement"), prev_report)
     corrected = validation["transactions"]
     report = validation["report"]
+
+    from accounting.extraction_review import invalidate, refresh
+    from accounting.extraction_review import TOTALS, issue
+    changed_fields = [k for k,v in summary.items() if (Decimal(str(v)) if v is not None and k in TOTALS else v) != (Decimal(str(prev_extracted[k])) if prev_extracted.get(k) is not None and k in TOTALS else prev_extracted.get(k))]
+    if changed_fields:
+        invalidate(report, [], ['amount'])
+        review = report.get('review', {})
+        for field,value in summary.items():
+            if field in changed_fields:
+                if field in TOTALS and not any(i['category']=='summary' and field in i['fields'] for i in review.get('issues',[])):
+                    review.setdefault('issues',[]).append(issue(review.get('source_sha256'),'reviewer_summary_changed',fields=[field],category='summary',actions=['corrected'] if value is not None else ['totals_unavailable','corrected']))
+                review.setdefault('summary_fields', {})[field] = {'status':'found' if value is not None else 'not_found','value':str(value) if value is not None else None,'origin':'reviewer','evidence':[]}
+        review.setdefault('reviewer_summary', {}).update({k:str(v) if v is not None else None for k,v in summary.items() if k in changed_fields})
+    refresh(report)
 
     tx_updates = []
     for db_row, c in zip(txns, corrected):
@@ -1154,7 +1203,7 @@ async def revalidate_statement(
             validation_report=report,
             tx_updates=tx_updates,
             expected_snapshot=bank_review.statement_snapshot(stmt),
-            audit_details={'before': prev_extracted, 'after': summary, 'reason': count_reason}
+            audit_details={'before': prev_extracted, 'after': summary, 'reason': req.summary_change_reason or count_reason}
                 if summary != prev_extracted else None,
             firm_id=info["firm_id"],
             user_id=info["user_id"],
@@ -1176,6 +1225,7 @@ async def revalidate_statement(
                 "to_date": to_date,
                 "validation_status": report.get("status", ""),
                 "validation_report_json": report,
+                "review_revision": result["review_revision"],
             },
         }
     )
@@ -1333,11 +1383,26 @@ async def patch_user_profile(
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     if req.password is not None:
-        updated['token'] = security.create_access_token(user_id, updated['email'], updated['session_version'])
-        updated['refresh_token'] = security.create_refresh_token(user_id, updated['email'], updated['session_version'])
+        user = await database.get_user_by_id(user_id)
+        return identity.response(await _build_login_response(user,user['email']))
     updated.pop('session_version', None)
     return JSONResponse(content=updated)
 
+
+from accounting.retention import create_router as retention_router
+app.include_router(retention_router(accounting_pool,_get_caller_info,_require_firm))
+
+from accounting.jobs_api import create_router as jobs_router
+app.include_router(jobs_router(accounting_pool,_get_caller_info,_require_firm))
+
+from accounting.bank_accounts import create_router as bank_account_router
+app.include_router(bank_account_router(accounting_pool,_get_caller_info,_require_company_owned,_require_statement_owned,_require_firm_admin))
+
+from accounting.bridge_api import create_router as bridge_router
+app.include_router(bridge_router(accounting_pool,_get_caller_info,_require_firm_admin))
+
+from accounting.identity_api import create_router as identity_router
+app.include_router(identity_router(accounting_pool,_get_caller_info,_require_firm_admin,_limit_auth,_verify_google,_build_login_response))
 
 # ── Tally Masters Cache (Companies / Ledgers / Groups / Voucher Types) ───────
 # The local Tally Bridge is read-only against Tally; the browser forwards what it

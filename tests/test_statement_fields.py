@@ -12,7 +12,7 @@ from accounting.statement_fields import DATE_TOKEN, parse_amount, parse_date, pa
         ("01/04/2026", "01/04/2026"),
         ("2026-04-01", "01/04/2026"),
         ("1 Apr 2026", "01/04/2026"),
-        ("April 1, 2026", None),
+        ("April 1, 2026", "01/04/2026"),  # month-first comma dates now supported (BF-07)
         ("01/04/2026 11:05 PM", "01/04/2026"),
         ("2026-04-01T23:05:06", "01/04/2026"),
         (datetime(2026, 4, 1, 9, 30), "01/04/2026"),

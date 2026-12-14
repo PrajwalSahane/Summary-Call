@@ -222,9 +222,10 @@ def test_empty_ocr_page_cannot_be_accepted_alongside_digital_rows(tmp_path, monk
     path = _statement(tmp_path / 'mixed-ocr.pdf')
     with fitz.open(path) as document:
         page = document.new_page(width=620, height=800)
-        pixmap = fitz.Pixmap(fitz.csRGB, (0, 0, 8, 8), False)
-        pixmap.clear_with(255)
-        page.insert_image(page.rect, pixmap=pixmap)
+        with fitz.open() as raster:
+            source = raster.new_page(width=620, height=800)
+            source.insert_text((20, 100), '03/04/2026 Scanned debit 20.00 Balance 930.00')
+            page.insert_image(page.rect, pixmap=source.get_pixmap())
         document.saveIncr()
     monkeypatch.setattr(local_ocr, 'ocr_words', lambda *_args: {'words': []})
     result = extract_local_statement(path, allow_ocr=True)
@@ -381,3 +382,34 @@ def test_damaged_summary_amount_cannot_be_ignored_when_rows_reconcile(tmp_path, 
 def test_currency_marker_without_digits_is_not_a_money_value(value):
     """Guard/preflight tokens must not make the shared parser index empty text."""
     assert parse_money(value) is None
+
+
+@pytest.mark.parametrize('strategy', ('existing', 'text-tables', 'header-geometry', 'pymupdf'))
+def test_empty_source_narration_is_preserved_without_losing_transaction(tmp_path, strategy):
+    from accounting.local_contract import _valid_local_candidate
+    result = extract_local_statement(_statement(tmp_path / 'blank.pdf', description=''),
+                                     allow_ocr=False, strategy=strategy)
+    assert _valid_local_candidate(result), result['reasons']
+    assert len(result['transactions']) == 2
+    row = result['transactions'][0]
+    assert row['description'] == '' and row['source_blank_fields'] == ['description']
+    assert row['amount'] == Decimal('100') and row['balance'] == Decimal('900')
+    assert row['source_rects'][0]['page'] == 1
+    assert result['transactions'][1]['description'] == 'Refund received'
+    assert 'source_blank_fields' not in result['transactions'][1]
+
+
+@pytest.mark.parametrize('mutation', ['missing_column', 'damaged_text', 'amount', 'balance', 'ocr_empty'])
+def test_blank_narration_does_not_excuse_missing_columns_or_invalid_financial_cells(mutation):
+    from accounting.local_statement import _finish_fragment
+    def words(text):
+        return [{'text': text, 'x0': 0, 'x1': 10, 'top': 10, 'bottom': 20}]
+    cells = {'description': [], 'debit': words('23.60'), 'credit': [], 'balance': words('23010.58 CR')}
+    if mutation == 'missing_column':
+        del cells['description']
+    elif mutation == 'damaged_text':
+        cells['description'] = words('\ufffd')
+    elif mutation != 'ocr_empty':
+        cells['debit' if mutation == 'amount' else 'balance'] = words('unreadable')
+    row, issue = _finish_fragment({'cells': cells, 'mode': 'split', 'date': '31/10/2025', 'scanned': mutation == 'ocr_empty'})
+    assert row is None and issue

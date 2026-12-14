@@ -10,7 +10,7 @@ const api = axios.create({
 // Attach token to every request
 api.interceptors.request.use(async cfg => {
     const token = localStorage.getItem('pvs_token')
-    if (token) cfg.headers.Authorization = `Bearer ${token}`
+    if (token && !cfg.skipAuth && !cfg.headers.Authorization) cfg.headers.Authorization = `Bearer ${token}`
     if (cfg.method === 'post' && !cfg.headers['Idempotency-Key']) {
         const parts = [cfg.url, cfg.params || {}, localStorage.getItem('pvs_user') || '']
         if (cfg.data instanceof FormData) {
@@ -42,14 +42,11 @@ function forceLogout() {
 // concurrent 401s so we never fire multiple refresh calls at once.
 let refreshInFlight = null
 async function refreshAccessToken() {
-    const refresh_token = localStorage.getItem('pvs_refresh_token')
-    if (!refresh_token) throw new Error('No refresh token')
     if (!refreshInFlight) {
         refreshInFlight = axios
-            .post('/api/auth/refresh', { refresh_token }, { timeout: 30000 })
+            .post('/api/auth/refresh', {}, { timeout: 30000, withCredentials: true })
             .then(({ data }) => {
                 if (data?.token) localStorage.setItem('pvs_token', data.token)
-                if (data?.refresh_token) localStorage.setItem('pvs_refresh_token', data.refresh_token)
                 return data.token
             })
             .finally(() => { refreshInFlight = null })
@@ -58,30 +55,31 @@ async function refreshAccessToken() {
 }
 
 /** Build a rejected Error from an API error payload; preserves structured FastAPI `detail` fields. */
-function rejectApiError(data, fallbackMsg = 'Request failed', status) {
+function rejectApiError(data, fallbackMsg = 'Request failed', status, retryAfter) {
     const detail = data?.detail
-    if (Array.isArray(detail)) {
-        return Promise.reject(new Error(detail.map(item => `${item.loc?.slice(1).join('.') || 'Input'}: ${item.msg || 'Invalid value'}`).join('; ')))
+    const message = Array.isArray(detail)
+        ? detail.map(item => `${item.loc?.slice(1).join('.') || 'Input'}: ${item.msg || 'Invalid value'}`).join('; ')
+        : detail?.message || (typeof detail === 'string' && detail) || data?.error || data?.message || fallbackMsg
+    const error = new Error(String(message))
+    error.status = status
+    if (detail && !Array.isArray(detail) && typeof detail === 'object') {
+        error.detail = detail
+        error.code = detail.code
+        error.action = detail.action
     }
-    if (typeof detail === 'object' && detail && detail.message) {
-        const e = new Error(String(detail.message))
-        e.detail = detail
-        e.status = status
-        if (detail.code) e.code = detail.code
-        if (detail.action) e.action = detail.action
-        return Promise.reject(e)
+    if (retryAfter != null) {
+        const seconds = Number(retryAfter)
+        const delay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter) - Date.now()
+        if (Number.isFinite(delay)) error.retryAfterMs = Math.max(0, Math.min(30000, delay))
     }
-    const msg =
-        (typeof detail === 'string' && detail) ||
-        (typeof data === 'object' && data && (data.error || data.message)) ||
-        fallbackMsg
-    return Promise.reject(new Error(String(msg)))
+    return Promise.reject(error)
 }
 
 // Global error handler (JSON errors are often returned as Blob when responseType is 'blob')
 api.interceptors.response.use(
     r => r,
     async err => {
+        if (axios.isCancel(err)) return Promise.reject(err)
         const status = err.response?.status
         const original = err.config || {}
         const isAuthCall = typeof original.url === 'string' && original.url.includes('/auth/')
@@ -95,12 +93,12 @@ api.interceptors.response.use(
                     return api(original)
                 }
             } catch (refreshError) {
-                if (localStorage.getItem('pvs_refresh_token') && ![401, 403].includes(refreshError.response?.status)) {
+                if (localStorage.getItem('pvs_token') && ![401, 403].includes(refreshError.response?.status)) {
                     return Promise.reject(new Error('Unable to refresh your session right now. Please try again.'))
                 }
             }
             forceLogout()
-            return Promise.reject(new Error('Your session has expired. Please sign in again.'))
+            return rejectApiError(null, 'Your session has expired. Please sign in again.', 401)
         }
         const data = err.response?.data
         if (data instanceof Blob) {
@@ -108,7 +106,7 @@ api.interceptors.response.use(
                 const trimmed = (text || '').trim()
                 if (trimmed.startsWith('{')) {
                     try {
-                        return rejectApiError(JSON.parse(trimmed), err.message || 'Request failed', status)
+                        return rejectApiError(JSON.parse(trimmed), err.message || 'Request failed', status, err.response?.headers?.['retry-after'])
                     } catch {
                         if (trimmed) return Promise.reject(new Error(trimmed.slice(0, 240)))
                     }
@@ -118,15 +116,23 @@ api.interceptors.response.use(
                 return Promise.reject(new Error(err.message || 'Request failed'))
             })
         }
-        return rejectApiError(data, err.message || 'Request failed', status)
+        return rejectApiError(data, err.message || 'Request failed', status, err.response?.headers?.['retry-after'])
     }
 )
 
 export const authApi = {
+    resendVerification: email => api.post('/auth/verification/resend', { email }),
     register: d => api.post('/auth/register', d),
     login: d => api.post('/auth/login', d),
     googleLogin: d => api.post('/auth/google', d),
-    refresh: refresh_token => api.post('/auth/refresh', { refresh_token }),
+    refresh: () => api.post('/auth/refresh'),
+    logout: () => api.post('/auth/logout'),
+    recovery: (email, recoveryToken) => api.post('/auth/recovery', { email }, { skipAuth: true, ...(recoveryToken ? { headers: { Authorization: `Bearer ${recoveryToken}` } } : {}) }),
+    complete: body => api.post('/auth/complete', body),
+    linkGoogle: body => api.post('/auth/google/link', body),
+    invite: email => api.post('/users/invitations', { email }),
+    invitations: () => api.get('/users/invitations'),
+    revokeInvitation: id => api.delete(`/users/invitations/${id}`),
     updateTheme: theme => api.put('/auth/theme', { theme }),
 }
 
@@ -190,7 +196,9 @@ export const statementsApi = {
     get: id => api.get(`/statements/${id}`),
     delete: id => api.delete(`/statements/${id}`),
     summary: id => api.get(`/statements/${id}/summary`),
+    source: id => api.get(`/statements/${id}/source`, { responseType: 'blob' }),
     pdf: id => api.get(`/statements/${id}/pdf`, { responseType: 'blob' }),
+    retrySummary: (id, revision) => api.post(`/bank-review/${id}/summary-retry`, { expected_revision: revision }),
     revalidate: (id, payload) => api.post(`/statements/${id}/revalidate`, payload),
     /** Long-held request — full pipeline in one HTTP call */
     upload: (formData, params) =>
@@ -206,26 +214,64 @@ export const statementsApi = {
         })
         return { ...response, data: [{ id: response.data.job_id, status: response.data.status }] }
     },
-    processingStatus: id => api.get(`/statements/${id}/processing-status`),
+    processingStatus: (id, config) => api.get(`/statements/${id}/processing-status`, config),
     /** OpenDataLoader layout JSON (library path only); not included on list() for payload size */
     odlLayout: id => api.get(`/statements/${id}/odl-layout`),
 }
 
 /** Poll until status is complete or failed. Default max wait 60m (see clientConfig.statementPollMaxMs). `onTick` runs after each GET. */
+export function waitForProcessingPoll(delay, { signal, deadline = Infinity } = {}) {
+    return new Promise((resolve, reject) => {
+        let timer
+        const page = typeof document === 'undefined' ? null : document
+        const finish = error => {
+            clearTimeout(timer)
+            signal?.removeEventListener('abort', abort)
+            page?.removeEventListener('visibilitychange', visibility)
+            error ? reject(error) : resolve()
+        }
+        const abort = () => finish(new DOMException('Monitoring stopped', 'AbortError'))
+        const schedule = () => {
+            clearTimeout(timer)
+            timer = setTimeout(() => finish(), Math.max(0, Math.min(deadline - Date.now(), page?.hidden ? Math.max(30000, delay) : delay)))
+        }
+        const visibility = () => page.hidden ? schedule() : finish()
+        if (signal?.aborted) { abort(); return }
+        signal?.addEventListener('abort', abort, { once: true })
+        page?.addEventListener('visibilitychange', visibility)
+        schedule()
+    })
+}
+
 export async function pollStatementProcessing(stmtId, opts = {}) {
-    const { onTick, intervalMs = 2000, maxWaitMs = clientConfig.statementPollMaxMs } = opts
-    const start = Date.now()
-    while (Date.now() - start < maxWaitMs) {
-        const isJob = typeof stmtId === 'string' && stmtId.includes('-')
-        const response = await (isJob ? billingApi.job(stmtId) : statementsApi.processingStatus(stmtId))
-        let data = response.data
-        if (isJob && data.status === 'complete') data = { ...data.result[0], status: 'complete' }
-        if (data.status === 'failed') {
-            const message = data.error || 'This earlier processing attempt failed. Retry to start a new attempt.'
-            const error = new Error(`${message}${isJob ? ` Job reference: ${data.job_id || stmtId}.` : ''}`)
+    const { onTick, onConnectionChange, signal, intervalMs = 2000, maxWaitMs = clientConfig.statementPollMaxMs } = opts
+    const deadline = Date.now() + maxWaitMs
+    const isJob = typeof stmtId === 'string' && stmtId.includes('-')
+    let failures = 0
+    while (Date.now() < deadline) {
+        signal?.throwIfAborted()
+        let data
+        try {
+            const config = { signal, timeout: Math.max(1, Math.min(30000, deadline - Date.now())) }
+            const response = await (isJob ? billingApi.job(stmtId, config) : statementsApi.processingStatus(stmtId, config))
+            data = response.data
+            failures = 0
+            onConnectionChange?.(true)
+        } catch (error) {
+            if (signal?.aborted || axios.isCancel(error) || error.name === 'AbortError') throw error
+            if (error.status && ![408, 425, 429].includes(error.status) && error.status < 500) throw error
+            onConnectionChange?.(false)
+            const backoff = Math.min(30000, 2000 * 2 ** Math.min(failures++, 4))
+            await waitForProcessingPoll(Math.max(backoff, error.retryAfterMs || 0), { signal, deadline })
+            continue
+        }
+        if (isJob && data.status === 'complete') data = { ...(Array.isArray(data.result) ? data.result[0] : data.result), status: 'complete' }
+        if (['failed', 'retry_required', 'cancelled'].includes(data.status)) {
+            const error = new Error(data.error || 'This processing attempt failed. Retry to start a new attempt.')
             error.code = data.error_code || 'processing_failed'
             error.jobId = data.job_id || stmtId
             error.processingFailed = true
+            error.action = 'review_jobs'
             throw error
         }
         if (['held', 'expired'].includes(data.status)) {
@@ -236,27 +282,26 @@ export async function pollStatementProcessing(stmtId, opts = {}) {
             throw error
         }
         onTick?.(data)
-        if (data.status === 'complete' || data.status === 'failed') return data
-        await new Promise(r => setTimeout(r, intervalMs))
+        if (data.status === 'complete') return data
+        await waitForProcessingPoll(intervalMs, { signal, deadline })
     }
-    const mins = Math.round(maxWaitMs / 60000)
-    throw new Error(
-        `Processing is taking longer than expected (over ${mins} minute(s)). It may still be running — open Statements and refresh in a little while.`,
-    )
+    throw new Error('We could not confirm completion yet. Processing may still be running. Check this upload again shortly.')
 }
 
 export const bankReviewApi = {
+    issues: (id, params) => api.get(`/bank-review/${id}/issues`, { params }),
+    resolveIssue: (id, body) => api.post(`/bank-review/${id}/issues/resolve`, body),
+    region: (id, issue, index) => api.get(`/bank-review/${id}/issues/${issue}/region/${index}`),
     export: id => api.get(`/bank-review/${id}/export`, { responseType: 'blob' }),
     list: (id, params) => api.get(`/bank-review/${id}`, { params }),
     update: (revisions, changes) => api.patch('/bank-review/entries', { revisions, changes }),
     delete: revisions => api.post('/bank-review/delete', { revisions }),
     preparePosting: (id, body) => api.post(`/bank-review/${id}/posting/prepare`, body),
     pendingPosting: id => api.get(`/bank-review/${id}/posting/pending`),
-    recordPosting: (id, token, result) => api.post(`/bank-review/${id}/posting/${token}/result`, { result }),
+    postingStatus: (id, token) => api.get(`/bank-review/${id}/posting/${token}`),
 }
 
 export const txApi = {
-    list: stmtId => api.get(`/statements/${stmtId}/transactions`),
     /** Submitted manual values and a stable request_key make save retries safe. */
     create: (stmtId, body) => api.post(`/statements/${stmtId}/transactions`, body ?? {}),
 }
@@ -332,7 +377,7 @@ export const billingApi = {
     change: body => api.post('/billing/change', body),
     payments: () => api.get('/billing/payments'),
     receipt: id => api.get(`/billing/payments/${id}/receipt`, { responseType: 'blob' }),
-    job: id => api.get(`/billing/jobs/${id}`),
+    job: (id, config) => api.get(`/billing/jobs/${id}`, config),
     release: id => api.post(`/billing/jobs/${id}/release`),
 }
 
@@ -344,3 +389,25 @@ export const usersApi = {
 }
 
 export default api
+
+export const bridgeEnrollmentApi = {
+    start: () => api.post('/tally/bridges/enrollment'),
+    list: () => api.get('/tally/bridges'),
+    revoke: id => api.delete(`/tally/bridges/${id}`),
+}
+
+export const bankAccountsApi = {
+    list: company => api.get(`/companies/${company}/bank-accounts`),
+    create: (company, body) => api.post(`/companies/${company}/bank-accounts`, body),
+    update: (company, id, body) => api.patch(`/companies/${company}/bank-accounts/${id}`, body),
+    current: id => api.get(`/bank-review/${id}/account`),
+    bind: (id, body) => api.put(`/bank-review/${id}/account`, body),
+    approveDuplicate: (id, body) => api.post(`/bank-review/${id}/duplicate-approval`, body),
+}
+export const savedJobsApi = {
+    list: () => api.get('/billing/jobs'),
+    cancel: id => api.post(`/billing/jobs/${id}/cancel`),
+    retry: id => api.post(`/billing/jobs/${id}/retry`, { accept_possible_charge: true }),
+    deleted: () => api.get('/deleted-statements'),
+    restore: id => api.post(`/deleted-statements/${id}/restore`),
+}

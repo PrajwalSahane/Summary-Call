@@ -1,0 +1,103 @@
+engine,id,family,expected_route,accepted,incorrect_accepted,candidate_rows,gold_rows,unverified_fields,detector_ms,process_ms,worker_rss_kib,assembler_ms,geometry_error,reasons
+network,slm-aliases-00,aliases,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",549.55,700.58,96880,325.33,,
+network,slm-aliases-06,aliases,ai,False,False,,,{},379.61,515.98,98220,327.76,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+network,slm-wrapped-00,wrapped,local,False,False,,,{},398.98,535.3,98172,309.06,,conflicting_statement_metadata;geometry_ambiguous_header_cell;no_transactions;printed_summary_mismatch;unrecognized_page
+network,slm-wrapped-06,wrapped,ai,False,False,,,{},403.88,535.51,98216,334.92,,conflicting_statement_metadata;geometry_ambiguous_header_cell;no_transactions;printed_summary_mismatch;unrecognized_page
+network,slm-reordered-00,reordered,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",348.43,486.34,97988,323.83,,
+network,slm-reordered-06,reordered,ai,False,False,,,{},392.29,525.87,98364,328.15,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+network,slm-posting_value-00,posting_value,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",359.42,490.06,98168,320.25,,
+network,slm-posting_value-06,posting_value,ai,False,False,,,{},359.63,494.32,98292,319.92,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+network,slm-drcr-00,drcr,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",406.95,551.12,97980,337.41,,
+network,slm-drcr-06,drcr,ai,False,False,,,{},401.04,539.38,98320,321.58,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+network,slm-signed-00,signed,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",400.02,529.99,97736,330.11,,
+network,slm-signed-06,signed,ai,False,False,,,{},355.38,485.99,97480,326.29,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+network,slm-summary_first-00,summary_first,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",402.29,532.08,97628,325.79,,
+network,slm-summary_first-06,summary_first,ai,False,False,,,{},355.26,491.12,97788,350.43,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+network,slm-summary_middle-00,summary_middle,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",394.66,528.43,97892,336.71,,
+network,slm-summary_middle-06,summary_middle,ai,False,False,,,{},346.74,478.9,98176,320.73,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+network,slm-no_balance-00,no_balance,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",401.98,532.15,97860,317.01,,
+network,slm-no_balance-06,no_balance,ai,False,False,,,{},406.93,548.67,98252,335.1,,ambiguous_financial_row;missing_independent_monetary_check;printed_summary_mismatch
+network,slm-sparse_balance-00,sparse_balance,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",397.98,531.02,98072,328.06,,
+network,slm-sparse_balance-06,sparse_balance,ai,False,False,,,{},379.6,508.69,98244,332.95,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+network,slm-shifted_pages-00,shifted_pages,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",407.04,540.95,97724,326.41,,
+network,slm-shifted_pages-06,shifted_pages,ai,False,False,,,{},347.84,483.29,98272,329.04,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+network,slm-continuations-00,continuations,local,False,False,,,{},359.49,499.87,97736,321.1,,geometry_ambiguous_body_word;no_transactions;printed_summary_mismatch;unrecognized_page
+network,slm-continuations-06,continuations,ai,False,False,,,{},418.02,548.03,98304,328.48,,geometry_ambiguous_body_word;no_transactions;printed_summary_mismatch;unrecognized_page
+network,agami-Digital_Type1-00001,Agami_Type1,ai,False,False,,,{},9.98,87.05,23820,0.0,ValueError: unresolved_diagonal_text,geometry_adapter_error
+network,agami-Digital_Type2-00001,Agami_Type2,ai,False,False,,,{},9.81,91.12,23820,0.0,ValueError: unresolved_diagonal_text,geometry_adapter_error
+network,ayonpal-astra-premier-checking-jan-2026,AyonPal_astra,local,False,False,,,{},9.86,82.41,23820,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+network,ayonpal-meridian-salary-account-feb-2026,AyonPal_meridian,local,False,False,,,{},9.93,90.4,23820,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+network,ayonpal-northstar-business-current-mar-2026,AyonPal_northstar,local,False,False,,,{},10.05,82.43,23820,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+network,bankstatemently-bsb-001,Bankstatemently_bsb-001,reject,False,False,,,{},9.95,85.93,23820,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+network,bankstatemently-bsb-002,Bankstatemently_bsb-002,reject,False,False,,,{},10.0,85.25,23820,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+network,bankstatemently-bsb-003,Bankstatemently_bsb-003,reject,False,False,,,{},10.01,90.53,23820,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+network,bankstatemently-bsb-004,Bankstatemently_bsb-004,reject,False,False,,,{},9.84,85.32,23820,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+network,bankstatemently-bsb-005,Bankstatemently_bsb-005,reject,False,False,,,{},9.97,83.15,23820,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+hybrid,slm-aliases-00,aliases,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1323.27,1464.2,324836,322.15,,
+hybrid,slm-aliases-06,aliases,ai,False,False,,,{},1002.92,1145.54,325420,333.5,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+hybrid,slm-wrapped-00,wrapped,local,False,False,,,{},1031.25,1180.83,325272,308.6,,conflicting_statement_metadata;geometry_ambiguous_header_cell;no_transactions;printed_summary_mismatch;unrecognized_page
+hybrid,slm-wrapped-06,wrapped,ai,False,False,,,{},1033.68,1178.97,325248,329.48,,conflicting_statement_metadata;geometry_ambiguous_header_cell;no_transactions;printed_summary_mismatch;unrecognized_page
+hybrid,slm-reordered-00,reordered,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1014.27,1147.23,324712,316.94,,
+hybrid,slm-reordered-06,reordered,ai,False,False,,,{},1064.2,1201.08,325140,320.98,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+hybrid,slm-posting_value-00,posting_value,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1008.17,1142.81,325512,335.89,,
+hybrid,slm-posting_value-06,posting_value,ai,False,False,,,{},996.71,1129.85,325368,333.33,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+hybrid,slm-drcr-00,drcr,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1011.79,1149.46,325604,340.98,,
+hybrid,slm-drcr-06,drcr,ai,False,False,,,{},1021.22,1155.43,325512,346.59,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+hybrid,slm-signed-00,signed,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1063.25,1210.32,325404,327.3,,
+hybrid,slm-signed-06,signed,ai,False,False,,,{},999.89,1138.97,325332,335.2,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+hybrid,slm-summary_first-00,summary_first,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1067.97,1207.35,325576,322.16,,
+hybrid,slm-summary_first-06,summary_first,ai,False,False,,,{},1048.28,1189.06,324700,337.27,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+hybrid,slm-summary_middle-00,summary_middle,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1061.76,1196.38,324908,368.07,,
+hybrid,slm-summary_middle-06,summary_middle,ai,False,False,,,{},984.78,1119.25,325172,324.77,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+hybrid,slm-no_balance-00,no_balance,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1072.91,1215.95,324552,327.96,,
+hybrid,slm-no_balance-06,no_balance,ai,False,False,,,{},1053.29,1186.47,325080,324.29,,ambiguous_financial_row;missing_independent_monetary_check;printed_summary_mismatch
+hybrid,slm-sparse_balance-00,sparse_balance,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1039.87,1183.74,325524,375.64,,
+hybrid,slm-sparse_balance-06,sparse_balance,ai,False,False,,,{},1021.73,1154.67,325432,326.38,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+hybrid,slm-shifted_pages-00,shifted_pages,local,True,False,6,6,"{""date"": 0, ""amount"": 0, ""direction"": 0, ""balance"": 0, ""description"": 0, ""reference_number"": 0}",1030.67,1168.37,325232,346.02,,
+hybrid,slm-shifted_pages-06,shifted_pages,ai,False,False,,,{},1003.1,1136.24,325372,333.75,,ambiguous_financial_row;printed_summary_mismatch;running_balance_mismatch
+hybrid,slm-continuations-00,continuations,local,False,False,,,{},1014.05,1157.28,325528,320.95,,geometry_ambiguous_body_word;no_transactions;printed_summary_mismatch;unrecognized_page
+hybrid,slm-continuations-06,continuations,ai,False,False,,,{},1053.3,1186.87,325840,327.11,,geometry_ambiguous_body_word;no_transactions;printed_summary_mismatch;unrecognized_page
+hybrid,agami-Digital_Type1-00001,Agami_Type1,ai,False,False,,,{},9.95,85.43,23808,0.0,ValueError: unresolved_diagonal_text,geometry_adapter_error
+hybrid,agami-Digital_Type2-00001,Agami_Type2,ai,False,False,,,{},11.17,92.61,23808,0.0,ValueError: unresolved_diagonal_text,geometry_adapter_error
+hybrid,ayonpal-astra-premier-checking-jan-2026,AyonPal_astra,local,False,False,,,{},9.97,84.63,23808,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+hybrid,ayonpal-meridian-salary-account-feb-2026,AyonPal_meridian,local,False,False,,,{},9.95,82.81,23808,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+hybrid,ayonpal-northstar-business-current-mar-2026,AyonPal_northstar,local,False,False,,,{},9.89,81.65,23808,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+hybrid,bankstatemently-bsb-001,Bankstatemently_bsb-001,reject,False,False,,,{},10.25,86.12,23808,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+hybrid,bankstatemently-bsb-002,Bankstatemently_bsb-002,reject,False,False,,,{},9.92,87.67,23808,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+hybrid,bankstatemently-bsb-003,Bankstatemently_bsb-003,reject,False,False,,,{},9.97,82.38,23808,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+hybrid,bankstatemently-bsb-004,Bankstatemently_bsb-004,reject,False,False,,,{},10.83,90.32,23808,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+hybrid,bankstatemently-bsb-005,Bankstatemently_bsb-005,reject,False,False,,,{},10.67,87.79,23808,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+docling,slm-aliases-00,aliases,local,False,False,,,{},8383.5,9329.85,1504676,322.18,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-aliases-06,aliases,ai,False,False,,,{},7825.15,8747.81,1511880,310.05,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-wrapped-00,wrapped,local,False,False,,,{},8249.27,9206.29,1512928,321.36,,conflicting_statement_metadata;geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-wrapped-06,wrapped,ai,False,False,,,{},7931.68,8879.52,1512432,327.78,,conflicting_statement_metadata;geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-reordered-00,reordered,local,False,False,,,{},7843.31,8811.66,1512540,323.12,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-reordered-06,reordered,ai,False,False,,,{},7940.99,8946.87,1512924,317.31,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-posting_value-00,posting_value,local,False,False,,,{},7902.63,8863.64,1512844,331.03,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-posting_value-06,posting_value,ai,False,False,,,{},7924.49,8873.77,1513212,315.28,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-drcr-00,drcr,local,False,False,,,{},8020.97,8994.33,1512444,329.75,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-drcr-06,drcr,ai,False,False,,,{},7813.97,8773.13,1512616,315.93,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-signed-00,signed,local,False,False,,,{},8098.59,9049.52,1512736,307.89,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-signed-06,signed,ai,False,False,,,{},7841.2,8785.66,1512624,310.31,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-summary_first-00,summary_first,local,False,False,,,{},7956.88,8904.79,1512520,315.52,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-summary_first-06,summary_first,ai,False,False,,,{},8028.72,8972.63,1512544,321.82,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-summary_middle-00,summary_middle,local,False,False,,,{},8018.8,8975.1,1512268,314.58,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-summary_middle-06,summary_middle,ai,False,False,,,{},7915.36,8879.52,1513148,313.88,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-no_balance-00,no_balance,local,False,False,,,{},7893.01,8899.87,1512660,318.18,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch
+docling,slm-no_balance-06,no_balance,ai,False,False,,,{},7946.66,8903.91,1512740,340.56,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch
+docling,slm-sparse_balance-00,sparse_balance,local,False,False,,,{},7998.0,8965.41,1513008,340.43,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-sparse_balance-06,sparse_balance,ai,False,False,,,{},7909.03,8912.26,1512680,330.85,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-shifted_pages-00,shifted_pages,local,False,False,,,{},7957.85,8928.32,1512880,322.58,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-shifted_pages-06,shifted_pages,ai,False,False,,,{},7882.91,8828.36,1512708,326.69,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-continuations-00,continuations,local,False,False,,,{},7933.94,8902.91,1513248,344.17,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,slm-continuations-06,continuations,ai,False,False,,,{},7932.76,8924.31,1512588,413.0,,geometry_missing_or_overlapping_table;no_transactions;printed_summary_mismatch;unrecognized_page
+docling,agami-Digital_Type1-00001,Agami_Type1,ai,False,False,,,{},2.6,96.4,28052,0.0,ValueError: unresolved_diagonal_text,geometry_adapter_error
+docling,agami-Digital_Type2-00001,Agami_Type2,ai,False,False,,,{},2.51,95.1,28052,0.0,ValueError: unresolved_diagonal_text,geometry_adapter_error
+docling,ayonpal-astra-premier-checking-jan-2026,AyonPal_astra,local,False,False,,,{},2.54,102.37,28052,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+docling,ayonpal-meridian-salary-account-feb-2026,AyonPal_meridian,local,False,False,,,{},2.52,96.8,28052,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+docling,ayonpal-northstar-business-current-mar-2026,AyonPal_northstar,local,False,False,,,{},2.55,96.23,28052,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+docling,bankstatemently-bsb-001,Bankstatemently_bsb-001,reject,False,False,,,{},2.56,95.13,28052,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+docling,bankstatemently-bsb-002,Bankstatemently_bsb-002,reject,False,False,,,{},2.59,97.85,28052,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+docling,bankstatemently-bsb-003,Bankstatemently_bsb-003,reject,False,False,,,{},2.56,106.91,28052,0.01,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+docling,bankstatemently-bsb-004,Bankstatemently_bsb-004,reject,False,False,,,{},2.56,101.65,28052,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error
+docling,bankstatemently-bsb-005,Bankstatemently_bsb-005,reject,False,False,,,{},2.58,97.23,28052,0.0,ValueError: unsupported_or_non_native_source,geometry_adapter_error

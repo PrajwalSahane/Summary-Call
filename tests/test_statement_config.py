@@ -16,7 +16,7 @@ from accounting.statement_config import (CONFIG_ENGINE, LibraryConfig, bind_conf
 from accounting.statement_recipes import RecipeStore, recipe_id
 
 
-def statement(path, pages=1, *, account='00112233', opening=10000, ruled=True, shifted=False, grid_gap=0):
+def statement(path, pages=1, *, account='00112233', opening=10000, ruled=True, shifted=False, grid_gap=0, blank_last=False):
     with fitz.open() as doc:
         for n in range(pages):
             page=doc.new_page(width=620,height=800)
@@ -32,6 +32,7 @@ def statement(path, pages=1, *, account='00112233', opening=10000, ruled=True, s
             for row,y in enumerate([140,180,220]):
                 serial=n*3+row+1
                 values=[f'{serial%28+1:02}/04/2026',f'Payment {serial}','10.00','',f'{opening-serial*10:.2f}']
+                if blank_last and serial == pages*3:values[1]=''
                 for x,value in zip(xs,values):
                     if value:page.insert_text((x+3,y),value,fontsize=8)
         for i,text in enumerate([f'Closing Balance: {opening-pages*30:.2f}',
@@ -136,7 +137,11 @@ async def test_nondefault_config_learns_and_then_is_reused(tmp_path,monkeypatch,
 @pytest.mark.asyncio
 async def test_failed_configuration_never_saved(tmp_path,monkeypatch,summary_provider):
     store=MemoryStore();monkeypatch.setattr(config_extraction,'RecipeStore',lambda *a,**k:store)
-    learn=AsyncMock(return_value=default_config());monkeypatch.setattr(config_extraction,'generate_config',learn)
+    # Two distinct (never-before-tried) failing proposals: both attempts run, neither is saved.
+    # Repeating an already-tried config is deduplicated (see test_config_learn_dedupes_already_tried_configs).
+    strict=default_config();strict['table_settings'].update(vertical_strategy='lines_strict',horizontal_strategy='lines_strict')
+    looser=default_config();looser['table_settings'].update(vertical_strategy='lines_strict',horizontal_strategy='lines_strict',snap_tolerance=5.0)
+    learn=AsyncMock(side_effect=[strict,looser]);monkeypatch.setattr(config_extraction,'generate_config',learn)
     candidate=await config_extraction.extract(statement(tmp_path/'bad.pdf',ruled=False),10,pool=object())
     assert not _valid_local_candidate(candidate) and not store.recipes and learn.await_count==2
 
@@ -159,7 +164,7 @@ async def test_saved_config_survives_restart_is_tenant_scoped_and_audited(billin
 @pytest.mark.asyncio
 async def test_upload_uses_config_route_and_preserves_fallback_usage(monkeypatch):
     from settings import get_settings
-    cfg=get_settings().model_copy(update={'BANK_EXTRACTION_STRATEGY':'config_first'})
+    cfg=get_settings().model_copy(update={'BANK_EXTRACTION_STRATEGY':'config_first','BANK_FULL_AI_ENABLED':True})
     monkeypatch.setattr(bank_extraction,'get_settings',lambda:cfg)
     monkeypatch.setattr(bank_extraction,'accounting_pool',AsyncMock(return_value=object()))
     info={'tokens':{'prompt':5,'output':2,'thinking':0},'blockers':['config_workflow_failed']}
@@ -213,7 +218,7 @@ async def test_cached_config_cannot_hide_bad_balances_or_overwrite_saved_rules(t
     failed=await config_extraction.extract(path,10,pool=object())
     assert not _valid_local_candidate(failed) and 'running_balance_mismatch' in failed['reasons']
     assert failed['recipe_extraction']['recipe_id']==original['recipe_extraction']['recipe_id']
-    assert store.recipes==saved and learn.await_count==1
+    assert store.recipes==saved and learn.await_count==0
 
 
 def test_headerless_continuation_is_a_checked_distinct_profile(tmp_path):
@@ -260,12 +265,14 @@ async def test_upload_cache_hit_preserves_verification_and_posting_guards(tmp_pa
     result=await bank_extraction._extract_pdf(statement(tmp_path/'fresh.pdf',2,opening=50000),'',10,'test')
     report=result['validation_report']
     assert result['_extraction_route']=='config_first' and report['extraction']['recipe']['cache_state']=='hit'
-    assert (report['status']=='FAILED') is (not verified)
+    assert report['status']=='PASSED OK'
+    assert report['checks']['summary_totals']['ok'] is True
     assert report['checks']['recipe_evidence']['ok'] is verified
     if not verified:
-        checked=bank_review.revalidate_transactions(result['transactions'],report['extracted_summary'],result['transactions'],report)
+        checked=bank_review.revalidate_transactions(result['transactions'],report['extracted_summary'],result['transactions'],{**report, 'status':'FAILED'})
+        assert checked['report']['status']=='PASSED OK'
         with pytest.raises(bank_review.ValidationConflict):
-            bank_review.require_current_validation({'validation_status':'FAILED','validation_report_json':checked['report']})
+            bank_review.require_current_validation({'validation_status':'PASSED OK','validation_report_json':checked['report']})
     fallback.assert_not_awaited()
 
 
@@ -281,3 +288,58 @@ def test_two_group_evidence_band_is_not_a_transaction_schema(tmp_path):
     recipe=make_config_recipe(evidence,default_config())
     assert recipe['layouts'][band['signature']]['centers']==[0.0,1.0]
     assert bind_config_recipe(evidence,recipe)==default_config()
+
+
+@pytest.mark.asyncio
+async def test_summary_uncertainty_does_not_skip_config_learning_or_save_unverified_recipe(tmp_path, monkeypatch):
+    store = MemoryStore()
+    monkeypatch.setattr(config_extraction, 'RecipeStore', lambda *a, **k: store)
+    monkeypatch.setattr(layout_guidance, 'generate_structure', AsyncMock(side_effect=ValueError('model_uncertain')))
+    config = default_config()
+    config['table_settings']['intersection_tolerance'] = 8.0
+    learn = AsyncMock(return_value=config)
+    monkeypatch.setattr(config_extraction, 'generate_config', learn)
+    result = await config_extraction.extract(statement(tmp_path / 'gap.pdf', grid_gap=6), 10, pool=object())
+    learn.assert_awaited_once()
+    assert _valid_local_candidate(result)
+    assert len(result['transactions']) == 3
+    assert result['recipe_extraction']['blockers'] == ['model_uncertain']
+    assert not store.recipes and result['recipe_extraction']['recipe_id'] is None
+
+
+@pytest.mark.asyncio
+async def test_blank_last_narration_survives_config_reuse_import_and_review(billing_db, tmp_path, monkeypatch, summary_provider):
+    from accounting import bank_review
+    from settings import get_settings
+    pool, db = billing_db.pool, billing_db.database
+    cfg = get_settings().model_copy(update={'BANK_EXTRACTION_STRATEGY': 'config_first', 'BANK_FULL_AI_ENABLED': False})
+    monkeypatch.setattr(bank_extraction, 'get_settings', lambda: cfg)
+    monkeypatch.setattr(bank_extraction, 'accounting_pool', AsyncMock(return_value=pool))
+    monkeypatch.setattr(bank_extraction, 'apply_saved_ledger_mappings', AsyncMock())
+    fallback = AsyncMock(side_effect=AssertionError('Blank optional fields must not trigger full AI'))
+    monkeypatch.setattr(bank_extraction, '_extract_from_ai', fallback)
+    learn = AsyncMock(side_effect=AssertionError('Blank optional fields must not require learning'))
+    monkeypatch.setattr(config_extraction, 'generate_config', learn)
+    await bank_review.initialize(pool)
+    for pages, cache_state in [(1, 'saved'), (2, 'hit')]:
+        path = statement(tmp_path / f'blank-{pages}.pdf', pages, blank_last=True)
+        result = await bank_extraction._extract_pdf(str(path), '', 10, 'blank-test')
+        rows, report = result['transactions'], result['validation_report']
+        assert len(rows) == pages*3 and report['status'] == 'PASSED OK'
+        assert report['extraction']['recipe']['cache_state'] == cache_state
+        assert rows[-1]['Description'] == '' and rows[-1]['Reference_Number'] == ''
+        assert rows[-1]['source_blank_fields'] == ['description']
+        assert rows[-1]['Amount'] == Decimal('10')
+        assert rows[-1]['Balance'] == Decimal(10000-pages*30)
+        assert rows[-1]['pdf_page'] == pages and rows[-1]['Math_Mismatch_Flag'] == 0
+        created = await db.create_statement(10, 'Example Bank', '00112233', '2026-04-01', '2026-04-30',
+            str(path), result['extracted'], rows, validation_report=report)
+        stored = await db.get_statement_by_id_for_firm(created['id'], 7)
+        original = json.loads(stored['raw_json'])['statement'][-1]
+        assert original['Description'] == '' and original['source_blank_fields'] == ['description']
+        listed = (await bank_review.listing(pool, 7, created['id']))['items']
+        assert len(listed) == pages*3 and listed[-1]['narration'] == ''
+        assert listed[-1]['math_mismatch_flag'] == 0
+    assert len(summary_provider) == 2
+    fallback.assert_not_awaited()
+    learn.assert_not_awaited()

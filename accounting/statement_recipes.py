@@ -205,6 +205,8 @@ class RecipeStore:
                 self.company, source_hash, base_stage)
             if saved:
                 record.update(cached=True, original_usage=decode(saved['usage']))
+                from accounting.durable_jobs import provider_cached
+                await provider_cached(stage,record)
                 return decode(saved['response'])
             for reservation in range(2):
                 reserved = await conn.fetchval('''INSERT INTO statement_recipe_calls(company_id,source_hash,stage,state,usage)
@@ -216,6 +218,8 @@ class RecipeStore:
                     WHERE company_id=$1 AND source_hash=$2 AND stage=$3''', self.company, source_hash, stage)
                 if saved['state'] == 'complete':
                     record.update(cached=True, original_usage=decode(saved['usage']))
+                    from accounting.durable_jobs import provider_cached
+                    await provider_cached(stage,record)
                     return decode(saved['response'])
                 if (reservation or saved['state'] != 'failed' or not self.run_id
                         or decode(saved['usage']).get('run_id') == self.run_id):
@@ -223,9 +227,15 @@ class RecipeStore:
                 # A fresh admitted job is an explicit user retry, not a worker restart.
                 stage = base_stage + ':retry:' + self.run_id
         # Reservation commits before dispatch. A crash leaves 'started', never an automatic second charge.
+        from accounting.durable_jobs import provider_start, provider_finish
+        attempt = await provider_start(stage,record)
         try:
             response = await generate()
+            await provider_finish(attempt,record)
+
         except BaseException:
+            unknown=any(a.get('status') in ('in_flight','transport_error') for a in record.get('attempts',[]))
+            await provider_finish(attempt,record,failed=True,unknown=unknown)
             async with self.connection() as conn:
                 if not record.get('attempts'):
                     await conn.execute('''DELETE FROM statement_recipe_calls

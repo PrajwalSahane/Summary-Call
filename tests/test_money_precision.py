@@ -62,7 +62,7 @@ async def test_large_amount_import_edit_read_export_and_repeat_migration(billing
     await bank_schema.initialize(db.pool)
     page = await bank_review.listing(db.pool, 7, statement)
     assert page['items'][0]['amount'] == '900719925474099.12'
-    headers = {'Authorization': 'Bearer ' + security.create_access_token(11, 'billing@example.test')}
+    headers = {'Authorization': 'Bearer ' + security.create_access_token(11, 'billing@example.test', session_id='00000000-0000-0000-0000-000000000011')}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test') as client:
         response = await client.get(f'/api/bank-review/{statement}/export', headers=headers)
         assert response.status_code == 200

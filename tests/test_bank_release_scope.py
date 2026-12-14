@@ -41,7 +41,7 @@ async def test_historical_invoice_job_is_not_exposed_or_released(billing_db, mon
     async with billing_db.pool.acquire() as conn:
         await conn.execute("""INSERT INTO billing_jobs(id,firm_id,company_id,user_id,request_key,fingerprint,kind,state,pages,reserved_bytes,payload)
             VALUES('retired',7,10,11,'retired-key','f','invoice','held',1,1,'{"private":"old invoice"}')""")
-    headers = {'Authorization': 'Bearer ' + security.create_access_token(11, 'billing@example.test')}
+    headers = {'Authorization': 'Bearer ' + security.create_access_token(11, 'billing@example.test', session_id='00000000-0000-0000-0000-000000000011')}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test') as client:
         assert (await client.get('/api/billing/jobs/retired', headers=headers)).status_code == 404
         assert (await client.post('/api/billing/jobs/retired/release', headers=headers)).status_code == 404
@@ -81,8 +81,8 @@ async def test_bank_export_is_authorized_complete_and_free_at_quota(billing_db, 
     await consume(db.pool, [str(i) for i in range(99)])
     async with db.pool.acquire() as conn:
         await conn.execute('UPDATE transactions SET balance=-12.34 WHERE statement_id=$1', identifier)
-    headers = {'Authorization': 'Bearer ' + security.create_access_token(11, 'billing@example.test')}
-    other = {'Authorization': 'Bearer ' + security.create_access_token(12, 'other@example.test')}
+    headers = {'Authorization': 'Bearer ' + security.create_access_token(11, 'billing@example.test', session_id='00000000-0000-0000-0000-000000000011')}
+    other = {'Authorization': 'Bearer ' + security.create_access_token(12, 'other@example.test',session_id='00000000-0000-0000-0000-000000000012')}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='http://test') as client:
         path = f'/api/bank-review/{identifier}/export'
         assert (await client.get(path)).status_code == 401

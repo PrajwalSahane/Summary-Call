@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accounting Ops · Processing intelligence</title>
+    <meta
+      name="description"
+      content="Internal PDF processing, AI usage and resource analytics"
+    />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <aside>
+        <a class="brand" href="#overview"
+          ><span class="brand-mark">a</span
+          ><span>Accounting<span class="brand-sub">OPERATIONS</span></span></a
+        >
+        <div class="nav-label">WORKSPACE</div>
+        <nav aria-label="Main navigation" id="navigation"></nav>
+        <div class="sidebar-note">
+          <span class="pill" id="mode-badge">CONNECTING</span>
+          <p>Understand every PDF.<br />Account for every call.</p>
+          <span class="tiny">Independent analytics service</span>
+        </div>
+      </aside>
+      <div class="workspace">
+        <header>
+          <div class="breadcrumb">
+            Workspace <span>/</span> <strong id="breadcrumb">Overview</strong>
+          </div>
+          <div class="header-end">
+            <span id="connection" class="connection">Connecting…</span
+            ><button
+              id="theme"
+              class="icon-button"
+              aria-label="Toggle dark theme"
+            >
+              ◐
+            </button>
+          </div>
+        </header>
+        <main>
+          <div id="demo-notice" class="notice" hidden></div>
+          <div id="error" class="notice error" role="alert" hidden></div>
+          <section id="login" class="login panel" hidden>
+            <div class="eyebrow">INTERNAL ACCESS</div>
+            <h1>Connect to your dashboard</h1>
+            <p>
+              Enter the internal read key configured for this analytics backend.
+            </p>
+            <form id="login-form">
+              <label
+                >Dashboard read key<input
+                  type="password"
+                  id="read-key"
+                  autocomplete="off"
+                  required
+                  minlength="32" /></label
+              ><button class="primary" type="submit">Connect securely</button>
+            </form>
+            <small
+              >The key stays in this page's memory and is cleared when you close
+              it.</small
+            >
+          </section>
+          <div id="authenticated" hidden>
+            <div class="page-heading">
+              <div>
+                <div class="eyebrow" id="eyebrow">PROCESSING INTELLIGENCE</div>
+                <h1 id="page-title">Overview</h1>
+                <p id="page-description"></p>
+              </div>
+              <div class="heading-actions">
+                <button id="export" class="secondary">Export CSV ↗</button
+                ><button id="refresh" class="primary">Refresh</button>
+              </div>
+            </div>
+            <form id="filters" class="filters">
+              <label
+                >Customer (firm)<select name="customer" id="customer">
+                  <option value="">All firms</option>
+                </select></label
+              ><label
+                >Company<select name="company" id="company">
+                  <option value="">All companies</option>
+                </select></label
+              ><label>From · UTC<input name="start" type="date" /></label
+              ><label>To · UTC<input name="end" type="date" /></label
+              ><label
+                >PDF type<select name="input_type">
+                  <option value="">All types</option>
+                  <option value="digital">Digital</option>
+                  <option value="scanned">Scanned</option>
+                  <option value="mixed">Mixed</option>
+                  <option value="unknown">Unknown</option>
+                </select></label
+              ><button type="button" id="reset" class="quiet">Reset</button>
+            </form>
+            <div
+              id="selection-context"
+              class="tiny"
+              style="margin-bottom: 14px"
+              hidden
+            ></div>
+            <div id="content" aria-live="polite"></div>
+            <footer>
+              <span id="freshness">Waiting for data</span
+              ><span
+                >USD costs · input + visible output + thinking · UTC dates</span
+              >
+            </footer>
+          </div>
+        </main>
+      </div>
+    </div>
+    <dialog id="document-dialog"><div id="document-detail"></div></dialog>
+  </body>
+</html>

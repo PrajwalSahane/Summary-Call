@@ -3,7 +3,7 @@ import re
 from statistics import median
 
 from accounting.imports import ALIASES, key
-from accounting.statement_fields import lines, parse_date, parse_money
+from accounting.statement_fields import lines, parse_date, parse_money, row_has_date
 
 REFERENCE_FIELDS = frozenset({'reference', 'transaction_id', 'cheque_number'})
 
@@ -77,7 +77,8 @@ def _resolve_columns(fields):
 
 
 def auxiliary_heading(value):
-    return key(value) in ('no', 'srno', 'sno', 'slno', 'serialno', 'serialnumber', 'channel', 'branch', 'branchcode', 'sol', 'solid')
+    return key(value) in ('no', 'srno', 'sno', 'slno', 'serialno', 'serialnumber', 'channel', 'branch', 'branchcode', 'sol', 'solid',
+                          'initbr', 'initbranch', 'initiatingbranch', 'brcode', 'txnbranch', 'homebranch')
 
 
 def table_layouts(page, settings=None):
@@ -160,8 +161,9 @@ def header_layout(words, width):
             refined = _header_columns(adjusted, positions, width)
             if refined:
                 columns = refined
+        columns = _gutter_boundaries(grouped, top, columns)
         support = sum(1 for line in grouped if min(word['top'] for word in line) > top
-                      and any(parse_date(word['text']) for word in line)
+                      and row_has_date(line)
                       and any(parse_money(word['text']) is not None
                               and any(_left <= (word['x0'] + word['x1']) / 2 <= _right
                                       for _left, _right in columns.values())
@@ -173,9 +175,10 @@ def header_layout(words, width):
             return None
         _, _, _, columns, mode, top = best
         order = tuple(sorted(columns, key=lambda name: columns[name][0]))
+        auxiliary = _auxiliary_spans(grouped, top, columns, width)
         return {'columns': columns, 'mode': mode, 'top': top,
                 'bottom': float('inf'), 'x0': 0, 'x1': width, 'width': width,
-                'borderless': True, 'row_bounds': [], 'auxiliary': [], 'fresh_header': True,
+                'borderless': True, 'row_bounds': [], 'auxiliary': auxiliary, 'fresh_header': True,
                 **({'inline_order': order} if order == ('date', 'description', 'amount', 'balance') else {})}
     return None
 
@@ -191,6 +194,53 @@ def compatible(previous, current):
                for a, b in zip(previous['columns'][name], current['columns'][name]))
 
 
+def _body_line(row, max_gap=12):
+    """A line carrying a (possibly word-split) date or a decimal amount is body text."""
+    if any(parse_money(w['text']) is not None and re.search(r'\d[.,]\d{2}\b', w['text']) for w in row):
+        return True
+    ordered = sorted(row, key=lambda w: w['x0'])
+    for size in (1, 2, 3):
+        for i in range(len(ordered) - size + 1):
+            window = ordered[i:i + size]
+            if all(b['x0'] - a['x1'] <= max_gap for a, b in zip(window, window[1:])) and parse_date(' '.join(w['text'] for w in window)):
+                return True
+    return False
+
+
+def _auxiliary_spans(grouped, top, columns, width):
+    """Bounds for recognised non-financial columns (serial no., branch code) between semantic columns."""
+    header = [w for row in grouped for w in row if w['bottom'] <= top + 1 and w['bottom'] >= top - 30]
+    header = sorted(header, key=lambda w: (w['x0'], w['top']))
+    clusters = []
+    for word in header:
+        center = (word['x0'] + word['x1']) / 2
+        if any(left <= center <= right for left, right in columns.values()):
+            continue
+        if clusters and word['x0'] - max(w['x1'] for w in clusters[-1]) <= 12:
+            clusters[-1].append(word)
+        else:
+            clusters.append([word])
+    spans = []
+    for cluster in clusters:
+        by_line = {}
+        for w in cluster:
+            by_line.setdefault(round(w['top']), []).append(w)
+        texts = [' '.join(w['text'] for w in sorted(cluster, key=lambda w: (w['top'], w['x0'])))]
+        texts += [' '.join(w['text'] for w in sorted(ws, key=lambda w: w['x0'])) for ws in by_line.values()]
+        matched = [ws for ws in by_line.values() if auxiliary_heading(' '.join(w['text'] for w in sorted(ws, key=lambda w: w['x0'])))]
+        if auxiliary_heading(texts[0]):
+            matched = [cluster]
+        if not matched:
+            continue
+        cluster = matched[0]
+        x0, x1 = min(w['x0'] for w in cluster), max(w['x1'] for w in cluster)
+        left = max((r for _, r in columns.values() if r <= x0 + 1), default=0)
+        right = min((l for l, _ in columns.values() if l >= x1 - 1), default=width)
+        if right > left:
+            spans.append((left, right))
+    return spans
+
+
 def _header_words(grouped, index):
     """Include nearby wrapped labels without treating a body date as a label."""
     selected = list(grouped[index])
@@ -198,6 +248,12 @@ def _header_words(grouped, index):
     for following in grouped[index + 1:index + 3]:
         gap = min(word['top'] for word in following) - last_bottom
         if gap < 0 or gap > 8:
+            break
+        if _body_line(following):
+            break  # Tight spacing: the first transaction row is never part of the header.
+        if any(re.search(r'\d{4}', word['text']) for word in following):
+            # Wrapped column labels never carry long digit runs; reference
+            # numbers, account numbers and years mark spilled body text.
             break
         selected.extend(word for word in following if not parse_date(word['text']))
         last_bottom = max(last_bottom, *(word['bottom'] for word in following))
@@ -248,7 +304,11 @@ def _field_spans(words):
         return best
 
     _, _, chosen = choose(0, set())
-    if any(sum(heading(word['text']) == name for word in words[start:end]) > 1
+    # Two words of one span that each mean a financial field ("Date Date",
+    # "Debit Debit") are a merge error. Compound non-financial labels such as
+    # "Ref No./Cheque No." legitimately repeat a reference meaning.
+    if any(name not in ('reference', 'description', *REFERENCE_FIELDS)
+           and sum(heading(word['text']) == name for word in words[start:end]) > 1
            for name, (start, end) in chosen.items()):
         ambiguous = True
     fields = {}
@@ -315,4 +375,85 @@ def continued_layout(previous, page, words, tables, scanned=False):
     if not anchors:
         return None
     top = min(previous['top'], min((w['top'] - 2 for w in anchors), default=previous['top']))
+    top = _continuation_top(words, columns, min(w['top'] for w in anchors), top)
     return {**previous, 'fresh_header': False, 'columns': columns, 'width': page.width, 'top': top, 'bottom': page.height, 'row_bounds': []}
+
+
+TEXT_FIELDS = ('description', *REFERENCE_FIELDS, 'reference')
+
+
+def _continuation_top(words, columns, first_anchor, top):
+    """Extend a headerless page's body upward over a carried-over narration block.
+
+    Lines directly stacked above the first dated row whose words all sit in
+    text columns (no date, no money) are the spill of the previous page's last
+    row. A running header, title or summary line breaks the stack."""
+    text_columns = [bounds for name, bounds in columns.items() if name in TEXT_FIELDS]
+    if not text_columns:
+        return top
+    above = [line for line in lines([w for w in words if w['bottom'] <= first_anchor + .5])]
+    edge = first_anchor
+    for line in reversed(above):
+        line_top = min(w['top'] for w in line)
+        height = max(w['bottom'] - w['top'] for w in line)
+        if edge - max(w['bottom'] for w in line) > max(4.0, height * 1.2):
+            break
+        if any(parse_date(w['text']) or parse_money(w['text']) is not None and re.search(r'\d[.,]\d{2}\b', w['text'])
+               for w in line):
+            break
+        if not all(any(left <= (w['x0'] + w['x1']) / 2 <= right for left, right in text_columns) for w in line):
+            break
+        edge = line_top
+    return min(top, edge - 1) if edge < first_anchor else top
+
+
+_MONEY_FIELDS = ('debit', 'credit', 'amount', 'balance', 'direction')
+
+
+def _gutter_boundaries(grouped, top, columns):
+    """Place a boundary between two adjacent non-financial columns in the printed gutter.
+
+    Header midpoints ignore how far left-aligned text runs: long narration can
+    cross the midpoint and leak trailing words into a reference column. Between
+    the first and last dated rows, the whitespace gap nearest the header boundary that
+    no body word crosses is the printed gutter. Without such a gap the
+    header-derived boundary stays unchanged."""
+    dated = [index for index, line in enumerate(grouped)
+             if min(word['top'] for word in line) > top and row_has_date(line)]
+    if not dated:
+        return columns
+    body = [word for line in grouped[dated[0]:dated[-1] + 1] for word in line]
+    order = sorted(columns, key=lambda name: columns[name][0])
+    adjusted = dict(columns)
+    for left_name, right_name in zip(order, order[1:]):
+        if left_name in _MONEY_FIELDS or right_name in _MONEY_FIELDS:
+            continue
+        (left_start, boundary), (_, right_end) = adjusted[left_name], adjusted[right_name]
+        if abs(boundary - adjusted[right_name][0]) > .5:
+            continue
+        low = (left_start + boundary) / 2
+        high = right_end
+        spans = sorted((max(low, word['x0']), min(high, word['x1'])) for word in body
+                       if word['x1'] > low and word['x0'] < high)
+        if not spans:
+            continue
+        gaps, cursor = [], low
+        for start, end in spans:
+            if start > cursor:
+                gaps.append((start - cursor, cursor, start))
+            cursor = max(cursor, end)
+        gaps = [gap for gap in gaps if gap[0] >= 3]
+        if not gaps:
+            continue
+        # The gutter nearest the header-derived boundary (containing it when
+        # possible); a wider gap elsewhere separates different content.
+        _, start, end = min(gaps, key=lambda gap: (max(0, gap[1] - boundary, boundary - gap[2]), -gap[0]))
+        # Anchor on the right column's content edge, which repeats on every
+        # page, so continued pages stay compatible however long narration runs.
+        middle = end - min(2.0, (end - start) / 2)
+        if middle == boundary or not low < middle < right_end - 3:
+            continue  # The gutter must leave both columns a body.
+        # Both columns must keep their own content on their own side.
+        adjusted[left_name] = (left_start, middle)
+        adjusted[right_name] = (middle, right_end)
+    return adjusted

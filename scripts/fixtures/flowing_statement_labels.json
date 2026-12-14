@@ -1,0 +1,429 @@
+{
+  "source": "printed PDF words/coordinates, independent of accounting.local_statement",
+  "path": "Docs/public-bank-statements/03-independent-indian-samples/dhrumil-sample_bank_a_table.pdf",
+  "summary": {
+    "bank_name": "ABC National Bank",
+    "account_number": "XXXXXX1234",
+    "statement_start_date": "01/03/2026",
+    "statement_end_date": "31/03/2026",
+    "opening_balance": "54230.15",
+    "closing_balance": "13866.20"
+  },
+  "transactions": [
+    {
+      "date": "01/03/2026",
+      "description": "NEFT-UTIB0001234-RAJESH KUMAR-RENT",
+      "amount": "15000.00",
+      "direction": "Withdrawal",
+      "balance": "39230.15",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.31172430072609447,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "02/03/2026",
+      "description": "LIC PREMIUM PAYMENT POLICY 998877",
+      "amount": "4200.00",
+      "direction": "Withdrawal",
+      "balance": "35030.15",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.3331047719356956,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "02/03/2026",
+      "description": "UPI-BIGBASKET-bb@icici-Grocery Order",
+      "amount": "2340.75",
+      "direction": "Withdrawal",
+      "balance": "32689.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.3544852431452968,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "02/03/2026",
+      "description": "UPI-SWIGGY-swiggy@ybl-Order Payment",
+      "amount": "342.00",
+      "direction": "Withdrawal",
+      "balance": "32347.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.3758657143548979,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "02/03/2026",
+      "description": "ATM WDL 4521 SBI ATM ANDHERI MUMBAI",
+      "amount": "5000.00",
+      "direction": "Withdrawal",
+      "balance": "27347.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.39724618556449903,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "02/03/2026",
+      "description": "LIC PREMIUM PAYMENT POLICY 998877",
+      "amount": "4200.00",
+      "direction": "Withdrawal",
+      "balance": "23147.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.4186266567741002,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "04/03/2026",
+      "description": "NETFLIX.COM SUBSCRIPTION PAYMENT",
+      "amount": "649.00",
+      "direction": "Withdrawal",
+      "balance": "22498.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.44000712798370134,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "05/03/2026",
+      "description": "NEFT CR-HDFC0001234-INFOSYS LTD-SALARY MAR26",
+      "amount": "68000.00",
+      "direction": "Deposit",
+      "balance": "90498.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.46138759919330247,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "06/03/2026",
+      "description": "EMI DEDUCTED HDFC HOME LOAN A/C",
+      "amount": "18450.00",
+      "direction": "Withdrawal",
+      "balance": "72048.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.48276807040290365,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "07/03/2026",
+      "description": "INDIAN OIL PETROL PUMP PAYMENT",
+      "amount": "2000.00",
+      "direction": "Withdrawal",
+      "balance": "70048.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.5041485416125048,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "08/03/2026",
+      "description": "SIP DEDUCTION HDFC MUTUAL FUND",
+      "amount": "5000.00",
+      "direction": "Withdrawal",
+      "balance": "65048.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.525529012822106,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "08/03/2026",
+      "description": "EMI DEDUCTED HDFC HOME LOAN A/C",
+      "amount": "18450.00",
+      "direction": "Withdrawal",
+      "balance": "46598.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.546909484031707,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "09/03/2026",
+      "description": "UPI-PRIYA PATEL-priya@oksbi-Payment Received",
+      "amount": "1500.00",
+      "direction": "Deposit",
+      "balance": "48098.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.5682899552413082,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "09/03/2026",
+      "description": "UPI-PRIYA PATEL-priya@oksbi-Payment Received",
+      "amount": "1500.00",
+      "direction": "Deposit",
+      "balance": "49598.40",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.5896704264509094,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "09/03/2026",
+      "description": "SMS CHARGES Q1 2026 GST",
+      "amount": "17.70",
+      "direction": "Withdrawal",
+      "balance": "49580.70",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.6110508976605105,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "10/03/2026",
+      "description": "LIC PREMIUM PAYMENT POLICY 998877",
+      "amount": "4200.00",
+      "direction": "Withdrawal",
+      "balance": "45380.70",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.6324313688701116,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "10/03/2026",
+      "description": "ATM WDL 4521 SBI ATM ANDHERI MUMBAI",
+      "amount": "5000.00",
+      "direction": "Withdrawal",
+      "balance": "40380.70",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.6538118400797128,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "11/03/2026",
+      "description": "INTEREST CREDIT SAVINGS AC",
+      "amount": "210.50",
+      "direction": "Deposit",
+      "balance": "40591.20",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.6751923112893139,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "11/03/2026",
+      "description": "DGVCL ELECTRICITY BILL PAYMENT",
+      "amount": "1876.00",
+      "direction": "Withdrawal",
+      "balance": "38715.20",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.6965727824989151,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "12/03/2026",
+      "description": "EMI DEDUCTED HDFC HOME LOAN A/C",
+      "amount": "18450.00",
+      "direction": "Withdrawal",
+      "balance": "20265.20",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.7179532537085163,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "13/03/2026",
+      "description": "LIC PREMIUM PAYMENT POLICY 998877",
+      "amount": "4200.00",
+      "direction": "Withdrawal",
+      "balance": "16065.20",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.7393337249181173,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    },
+    {
+      "date": "13/03/2026",
+      "description": "POS 445521 AMAZON PAY INDIA",
+      "amount": "2199.00",
+      "direction": "Withdrawal",
+      "balance": "13866.20",
+      "page_number": 1,
+      "source_rects": [
+        {
+          "page": 1,
+          "x": 0.11530424756702941,
+          "y": 0.7607141961277185,
+          "w": 0.7693916842980029,
+          "h": 0.012240311067760648
+        }
+      ]
+    }
+  ],
+  "fixture_version": "2026-09-19",
+  "source_provenance": {
+    "kind": "workspace public fixture PDF",
+    "path": "Docs/public-bank-statements/03-independent-indian-samples/dhrumil-sample_bank_a_table.pdf",
+    "sha256": "a3de9e9aaba76dba7f96a83b920ef32305c6415a3ae1415549b06db24d854e3f",
+    "pages": 1,
+    "publisher_json_used": false,
+    "extraction": "PyMuPDF words and printed table columns, independently of accounting.local_statement",
+    "balance_check": "opening balance + deposits - withdrawals equals each printed balance and printed closing balance to exact cents",
+    "url": "https://raw.githubusercontent.com/DhrumilShah69/bank-statement-processor/7846aaef0ff1345a14c81164f05a23afbd51b81e/sample_data/sample_bank_a_table.pdf",
+    "source_revision": "7846aaef0ff1345a14c81164f05a23afbd51b81e",
+    "license": "Not specified by publisher"
+  },
+  "verification": {
+    "transaction_count": 22,
+    "balance_mismatches": [],
+    "computed_closing_balance": "13866.20"
+  },
+  "paired_rendering": {
+    "path": "Docs/public-bank-statements/03-independent-indian-samples/dhrumil-sample_bank_b_lines.pdf",
+    "sha256": "a50febd23d0d8997052b1272ce84c5638bc602567c58c5c7b78a6bcf0354fbc7",
+    "url": "https://raw.githubusercontent.com/DhrumilShah69/bank-statement-processor/7846aaef0ff1345a14c81164f05a23afbd51b81e/sample_data/sample_bank_b_lines.pdf",
+    "source_revision": "7846aaef0ff1345a14c81164f05a23afbd51b81e",
+    "license": "Not specified by publisher",
+    "shared_fields": [
+      "date",
+      "description",
+      "amount",
+      "direction",
+      "balance"
+    ],
+    "summary": {
+      "bank_name": "XYZ Cooperative Bank Ltd.",
+      "account_number": "998877665544",
+      "statement_start_date": "01/03/2026",
+      "statement_end_date": "31/03/2026",
+      "opening_balance": "54230.15",
+      "closing_balance": "13866.20"
+    },
+    "verification": "Printed line rendering visually checked; ordered labelled transaction fields match the table rendering. Source rectangles above belong only to the table rendering."
+  }
+}

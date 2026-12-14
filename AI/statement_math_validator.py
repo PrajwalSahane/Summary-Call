@@ -163,26 +163,34 @@ def validate_and_autocorrect(transactions, summary=None, *, enable_autocorrect=F
         timeline.sort(key=lambda row: row['source_order'])
     reconciliation = reconcile_balances(timeline, summary)
     source_indices = {id(row): index for index, row in enumerate(timeline)}
-    mismatches = {row["index"]: row for row in reconciliation["mismatches"]}
-    by_index = {index: mismatches[source_indices[id(row)]] for index, row in enumerate(txs)
-                if source_indices[id(row)] in mismatches}
+    transaction_indices = {source_indices[id(row)]: index for index, row in enumerate(txs)}
+    by_index = {}
     unresolved = []
-    for index, tx in enumerate(txs):
-        tx["Math_Mismatch_Flag"] = int(index in by_index)
-        if index not in by_index:
+    for detail in reconciliation['mismatches']:
+        affected = [transaction_indices[index] for index in range(detail['span_start'], detail['span_end'] + 1)
+                    if index in transaction_indices]
+        if not affected:
             continue
-        detail = by_index[index]
-        tx["Correction_Reason"] = "Printed amounts and balances do not reconcile. Check the source statement."
-        tx["Correction_Rule"] = "UNRESOLVED"
+        for index in affected:
+            by_index[index] = detail
+        index = affected[-1]
+        tx = txs[index]
         unresolved.append({
-            "index": index, "date": _field(tx, "Date", "date"),
-            "description": _field(tx, "Description", "description"),
-            "prev_balance": detail["actual_balance"] - detail["actual_delta"],
-            "current_balance": detail["actual_balance"],
-            "expected_signed_delta": detail["actual_delta"],
-            "actual_signed_delta": detail["expected_delta"],
-            "delta_error": detail["actual_delta"] - detail["expected_delta"],
+            'index': index, 'span_start': affected[0], 'span_end': index,
+            'span_length': detail['span_length'],
+            'date': _field(tx, 'Date', 'date'), 'description': _field(tx, 'Description', 'description'),
+            'prev_balance': detail['actual_balance'] - detail['actual_delta'],
+            'current_balance': detail['actual_balance'], 'expected_balance': detail['expected_balance'],
+            'expected_signed_delta': detail['actual_delta'], 'actual_signed_delta': detail['expected_delta'],
+            'delta_error': detail['actual_balance'] - detail['expected_balance'],
         })
+    for index, tx in enumerate(txs):
+        tx['Math_Mismatch_Flag'] = int(index in by_index)
+        if index in by_index:
+            tx['Correction_Reason'] = ('Printed amounts and balances do not reconcile. Check the source statement.'
+                if by_index[index]['span_length'] == 1 else
+                'This balance span does not reconcile; missing intermediate balances prevent identifying a single row.')
+            tx['Correction_Rule'] = 'UNRESOLVED'
 
     debits = sum((_signed_amount(row) * -1 for row in txs if not _is_deposit(row)), Decimal(0))
     credits = sum((_signed_amount(row) for row in txs if _is_deposit(row)), Decimal(0))

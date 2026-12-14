@@ -1,3 +1,6 @@
+import BankAccountBinding from '../components/BankAccountBinding'
+import { bankAccountsApi } from '../api'
+import { postBankBatchViaBridge } from '../tallyBridge'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -22,10 +25,11 @@ import { useToast, useTally } from '../contexts'
 import { bankReviewApi, entityLedgerApi, statementsApi, tallyMastersApi, txApi } from '../api'
 import { bankPostingCompanyError, eligibleBankRows, submitBankPosting } from '../utils/bankPosting'
 import { moneyCents, moneyText, positiveAmount } from '../utils/money'
-import { hasSignedReversals, printedStatementSummary, statementValidationLabel, statementValidationProblem } from '../utils/statementValidation'
+import { hasSignedReversals, printedStatementSummary, statementFinancialPass, statementValidationLabel, statementValidationProblem } from '../utils/statementValidation'
 import { downloadFile } from '../utils/download'
 import {
     buildTallyXML,
+    blankBankDetails,
     collectBadTallyDateRows,
     normalizeBankReviewRow as enrich,
     parseTxDateToYYYYMMDD,
@@ -37,12 +41,14 @@ import {
     getTallyBridgeConfig,
     getTallyLedgerDefaults,
     getTallyImportXmlOptions,
-    setTallyLedgerDefaults,
     fetchBridgeHealth,
+    fetchEnrolledBridge,
     fetchTallyLedgerBalanceViaBridge,
+    fetchTallyLedgersViaBridge,
     tallyImportXmlViaBridge,
 } from '../tallyBridge'
 import TallyBridgeSettingsPanel from '../TallyBridgeSettingsPanel'
+import ExtractionReview from '../components/ExtractionReview'
 import '../styles/bank-review.css'
 import '../styles/bank-reference.css'
 
@@ -71,11 +77,19 @@ function Review() {
     const toast = useToast()
     const { activeCompany } = useTally()
     const [stmtInfo, setStmtInfo] = useState(null)
+    const [bankAccount, setBankAccount] = useState(null)
+    const rowRevision = useRef(null)
     const [result, setResult] = useState({ items: [], total: 0, page: 1, counts: {} })
     const [filters, setFilters] = useState(initialFilters)
     const [query, setQuery] = useState({})
     const [page, setPage] = useState(1)
-    const [pageSize, setPageSize] = useState(50)
+    const [pageSize, setPageSize] = useState(() => {
+        try {
+            const saved = Number(localStorage.getItem('bank_review_page_size'))
+            if ([25, 50, 100].includes(saved)) return saved
+        } catch { /* Storage may be unavailable; keep reviewing with the default. */ }
+        return 100
+    })
     const filterAnchor = useRef(null)
     const closeFilter = useCallback(() => setActiveFilter(''), [])
     const [activeFilter, setActiveFilter] = useState('')
@@ -155,11 +169,13 @@ function Review() {
         const request = ++requestId.current
         setLoading(true)
         try {
-            const { data } = await bankReviewApi.list(id, { ...query, page, page_size: pageSize })
+            const { data } = await bankReviewApi.list(id, { ...query, page, page_size: pageSize, data_revision: page > 1 ? rowRevision.current : undefined })
             if (request !== requestId.current) return
+            rowRevision.current = data.data_revision
             setResult({ ...data, items: data.items.map(enrich) })
             setRowsError(false)
-        } catch {
+        } catch (error) {
+            if (error.response?.status === 409) { rowRevision.current = null; setPage(1) }
             if (request === requestId.current) setRowsError(true)
         } finally {
             if (request === requestId.current) setLoading(false)
@@ -197,8 +213,8 @@ function Review() {
         setError('')
         try {
             const cfg = { ...getTallyBridgeConfig(), tallyCompany: batch.company, tallyUrl: batch.tally_url }
-            const result = await tallyImportXmlViaBridge(batch.xml, cfg, { importKind: 'vouchers', statusOnly: true })
-            const { data } = await bankReviewApi.recordPosting(id, batch.token, result)
+            await postBankBatchViaBridge(batch.token, cfg)
+            const { data } = await bankReviewApi.postingStatus(id, batch.token)
             if (data.status === 'posted') toast('Recorded acceptance confirmed. Entries marked as posted.', 'success')
             else if (data.status === 'not_sent') toast('The bridge confirmed that no vouchers were sent. Entries are available for posting.', 'info')
             else toast('No complete acceptance is recorded. Entries remain locked; inspect the company in Tally.', 'error')
@@ -263,18 +279,6 @@ function Review() {
     useEffect(() => {
         reloadTallyMastersCache()
     }, [reloadTallyMastersCache])
-    useEffect(() => {
-        const digits = (stmtInfo?.account_no || '').replace(/\D/g, '')
-        if (digits.length < 4) return
-        const tail = digits.slice(-8)
-        const matches = masters.ledgers.filter((ledger) => {
-            const account = String(ledger.metadata?.account_digits || '').replace(/\D/g, '')
-            return account.length >= 4 && (account.endsWith(tail) || tail.endsWith(account))
-        })
-        const current = getTallyLedgerDefaults().bankLedger
-        if (matches.length === 1 && (!current || current === 'Bank Account'))
-            setTallyLedgerDefaults({ bankLedger: matches[0].name })
-    }, [stmtInfo?.account_no, masters.ledgers])
 
     function openEditor(row) {
         setError('')
@@ -290,7 +294,7 @@ function Review() {
         finally { setBusy(false) }
     }
     function cell(row, field, display, type = 'text', options) {
-        const value = field === 'tx_date' ? parseTxDateToYYYYMMDD(row.tx_date) : row[field]
+        const value = field === 'tx_date' ? parseTxDateToYYYYMMDD(row.tx_date).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') : row[field]
         return <BankInlineCell value={value} display={display} type={type} options={options} alwaysSelect={field === 'tx_type' || field === 'ledger'}
             label={`${field.replaceAll('_', ' ')} for transaction ${row.id}`}
             disabled={busy || isLocked(row)} onSave={value => saveCell(row, field, value)} />
@@ -353,7 +357,7 @@ function Review() {
                 return String(value ?? '') !== String(original[key] ?? '')
             }),
         )
-        const mathChanged = ['amount', 'balance', 'direction'].some((key) => key in changes)
+        const mathChanged = ['amount', 'balance', 'direction', 'tx_type', 'tx_date'].some((key) => key in changes)
         if (!Object.keys(changes).length && !verify) return
         const { data } = await bankReviewApi.update(
             { [row.id]: row.revision },
@@ -414,6 +418,10 @@ function Review() {
         }
     }
     async function applyBulk() {
+        const blankCount = selectedRows.filter(row => blankBankDetails(row).length > 0).length
+        if (bulk === 'verify' && blankCount && !window.confirm(
+            `${blankCount} selected entries have blank narration or running balance. Have you checked the PDF and confirmed these fields can remain blank?`,
+        )) return
         setBusy(true)
         setError('')
         try {
@@ -442,13 +450,19 @@ function Review() {
     function addEntry() {
         setEditor({ id: 'new', _isNew: true, _requestKey: crypto.randomUUID(), tx_date: '', amount: 0, tx_type: 'Payment', direction: 'Withdrawal' })
     }
+    async function downloadOriginal() {
+        try { const { data } = await statementsApi.source(id); downloadFile(data, stmtInfo?.file_name || 'statement') }
+        catch (e) { setError(e.message) }
+    }
     async function viewSource(pdfPage) {
         setError('')
         try {
-            const { data } = await statementsApi.pdf(id)
+            const isPdf = String(stmtInfo?.file_name || '').toLowerCase().endsWith('.pdf')
+            const { data } = await (isPdf ? statementsApi.pdf(id) : statementsApi.source(id))
             const url = URL.createObjectURL(data)
             const link = document.createElement('a')
             link.href = `${url}#page=${pdfPage || 1}`
+            if (!isPdf) link.download = stmtInfo?.file_name || 'statement'
             link.target = '_blank'
             link.rel = 'noopener'
             link.click()
@@ -466,6 +480,7 @@ function Review() {
             to_date: stmtInfo.to_date || '',
             transaction_count: printedStatementSummary(validation).transaction_count ?? '',
             count_change_reason: '',
+            summary_change_reason: '',
             ...Object.fromEntries(
                 ['opening_balance', 'total_debits', 'total_credits', 'closing_balance'].map((key) => [
                     key,
@@ -479,10 +494,10 @@ function Review() {
         setBusy(true)
         setError('')
         try {
-            const payload = { ...metadata }
+            const payload = { ...metadata, expected_review_revision: stmtInfo.review_revision }
             payload.transaction_count = metadata.transaction_count === '' ? null : Number(metadata.transaction_count)
             for (const key of ['opening_balance', 'total_debits', 'total_credits', 'closing_balance']) {
-                if (payload[key] === '') delete payload[key]
+                if (payload[key] === '') payload[key] = null
                 else payload[key] = String(payload[key])
             }
             const { data } = await statementsApi.revalidate(id, payload)
@@ -501,13 +516,16 @@ function Review() {
         // Posting explicitly loads all matching verified entries, beyond the displayed page.
         const entries = []
         let currentPage = 1
+        let dataRevision
         while (true) {
             const { data } = await bankReviewApi.list(id, {
                 ...query,
                 status: query.status || 'verified',
                 page: currentPage,
+                data_revision: dataRevision,
                 page_size: 100,
             })
+            dataRevision = data.data_revision
             entries.push(...data.items.map(enrich))
             if (entries.length >= data.total || !data.items.length) break
             currentPage += 1
@@ -561,7 +579,8 @@ function Review() {
             return
         }
         const cfg = getTallyBridgeConfig()
-        const ledgerDefaults = getTallyLedgerDefaults()
+        if (!bankAccount) { toast('Confirm the statement bank account and ledger first.', 'error'); return }
+        const ledgerDefaults = { ...getTallyLedgerDefaults(), bankLedger: bankAccount.tally_ledger }
         const importOptions = getTallyImportXmlOptions()
         const companyError = bankPostingCompanyError(stmtInfo?.tally_company_name, cfg.tallyCompany)
         if (companyError) {
@@ -678,6 +697,12 @@ function Review() {
                 )
                 return
             }
+            const enrolledBridge = await fetchEnrolledBridge(cfg)
+            if (ledgerDefaults.autoCreate) {
+                const live = await fetchTallyLedgersViaBridge(cfg.tallyCompany, cfg)
+                if (!live.ok) throw new Error('Could not establish existing ledgers. Retry master lookup before posting.')
+                stOpts.existingLedgers = live.items
+            }
             const mastersXml = buildTallyXML(postingRows, { ...stOpts, parts: 'masters_only' })
             if (ledgerDefaults.autoCreate && mastersXml.xml.includes('<LEDGER')) {
                 const masters = await tallyImportXmlViaBridge(mastersXml.xml, cfg, { importKind: 'masters' })
@@ -685,11 +710,21 @@ function Review() {
             }
             const vouchers = buildTallyXML(postingRows, { ...stOpts, parts: 'vouchers_only' })
             const { result: bridgeResult, outcome } = await submitBankPosting({
-                request: { revisions: revisionsFor(postingRows), company: cfg.tallyCompany, tally_url: cfg.tallyUrl, xml: vouchers.xml },
+                request: { revisions: revisionsFor(postingRows), company: cfg.tallyCompany, tally_url: cfg.tallyUrl, xml: vouchers.xml, bridge_id: enrolledBridge, account_revision: bankAccount.revision },
                 config: cfg,
-                prepare: async (body) => (await bankReviewApi.preparePosting(id, body)).data,
-                send: tallyImportXmlViaBridge,
-                record: async (token, result) => (await bankReviewApi.recordPosting(id, token, result)).data,
+                prepare: async body => {
+                    try { return (await bankReviewApi.preparePosting(id, body)).data }
+                    catch (error) {
+                        const admin = JSON.parse(localStorage.getItem('pvs_user') || '{}').role === 'admin'
+                        if (error.code !== 'duplicate_posting_review' || !admin) throw error
+                        const reason = window.prompt(`Previously posted transactions match ${error.detail.matches.length} selected row(s). To intentionally post them again, enter an audit reason (at least 8 characters). Cancel to stop.`)
+                        if (!reason || reason.trim().length < 8) throw error
+                        const { data } = await bankAccountsApi.approveDuplicate(id, { revisions: body.revisions, reason })
+                        return (await bankReviewApi.preparePosting(id, { ...body, duplicate_approval: data.approval_id })).data
+                    }
+                },
+                send: postBankBatchViaBridge,
+                status: async token => (await bankReviewApi.postingStatus(id, token)).data,
             })
             if (outcome.status === 'posted') {
                 toast(`${postingRows.length} vouchers posted to Tally`, 'success')
@@ -719,6 +754,7 @@ function Review() {
     const pageCount = Math.max(1, Math.ceil(result.total / pageSize))
     const signedReversals = hasSignedReversals(validation)
     const printedSummary = printedStatementSummary(validation)
+    const needsRecheck = stmtInfo?.validation_status === 'STALE'
     const validationLabel = statementValidationLabel(validation, stmtInfo?.validation_status)
     const validationProblem = statementValidationProblem(validation, stmtInfo?.validation_status)
     const postingCount = selected.size ? eligibleBankRows(selectedRows).length : counts.matching_verified || 0
@@ -740,7 +776,7 @@ function Review() {
                 <div className="reference-review-title">
                     <Link to="/statements" className="icon-button" aria-label="Back to statements"><ArrowLeft size={14} /></Link>
                     <h1>Review &amp; Entry</h1>
-                    {validationLabel && <span className={`reference-validation ${!validationProblem && ['PASSED OK', 'RECONCILED'].includes(stmtInfo?.validation_status) ? 'is-ok' : ''}`}>{validationLabel}</span>}
+                    {validationLabel && <span className={`reference-validation ${statementFinancialPass(validation, stmtInfo?.validation_status) ? 'is-ok' : ''}`}>{validationLabel}</span>}
                     <span className="reference-pending">{counts.pending || 0} pending</span>
                 </div>
                 <div className="reference-review-actions">
@@ -832,12 +868,21 @@ function Review() {
                 <span className="reference-row-count">{counts.entries || 0} rows</span>
                 </div>
             </header>
-            {stmtInfo && validationProblem && <Notice>{validationProblem}
-                {!validation.extraction?.recipe?.blockers?.length && <button type="button" className="btn btn-ghost btn-sm" disabled={busy || pushing || pendingPosting.length > 0}
-                    onClick={async () => { setBusy(true); setError(''); try { await revalidate(); await loadRows() } catch (e) { setError(e.message) } finally { setBusy(false) } }}>Recheck balances</button>}
+            {stmtInfo && <BankAccountBinding statementId={id} companyId={stmtInfo.company_id} revision={stmtInfo.review_revision} onChange={setBankAccount} onReload={reloadReview} />}
+            {stmtInfo && <button className="btn btn-ghost btn-sm" type="button" onClick={downloadOriginal}>Download original source</button>}
+            {stmtInfo && <ExtractionReview statementId={id} revision={stmtInfo.review_revision} onSource={viewSource} onReload={reloadReview} onEditSummary={editMetadata} onEditEntry={row => openEditor(enrich(row))}
+                validationProblem={validationProblem} recheckDisabled={busy || pushing || pendingPosting.length > 0}
+                onRecheck={async () => { setBusy(true); setError(''); try { await revalidate(); await loadRows() } catch (e) { setError(e.message) } finally { setBusy(false) } }}>
+            {!rowsError && counts.missing_details > 0 && <Notice>
+                <strong>{counts.missing_details} of {counts.entries} entries need review for blank details.</strong>{' '}
+                <button type="button" className="btn btn-ghost btn-sm" disabled={busy || pushing}
+                    onClick={() => { setFilters({ ...initialFilters, status: 'missing_details' }); setSelected(new Set()); setActiveFilter('') }}>
+                    Review entries
+                </button>
             </Notice>}
+            </ExtractionReview>}
             {validation.extraction?.source_activities?.length > 0 && <Notice>
-                <strong>{validation.extraction.source_activities.length} failed activities are preserved separately.</strong>
+                <strong>{validation.extraction.source_activities_count ?? validation.extraction.source_activities.length} failed activities are preserved separately.</strong>
                 <p>These printed activities have no posted debit or credit. They are excluded from vouchers.</p>
                 <details><summary>View source activities</summary>
                     <ul>{validation.extraction.source_activities.slice(0, 25).map((activity, index) =>
@@ -845,7 +890,7 @@ function Review() {
                             {Object.entries(activity.raw_amounts || {}).map(([field, value]) =>
                                 <span key={field}>{' · '}{field}: {value === '' ? 'blank' : value}</span>)}
                         </li>)}</ul>
-                    {validation.extraction.source_activities.length > 25 && <p>Showing the first 25. All activities remain in the saved source evidence.</p>}
+                    {(validation.extraction.source_activities_count ?? validation.extraction.source_activities.length) > 25 && <p>Showing the first 25. All activities remain in the saved source evidence.</p>}
                 </details>
             </Notice>}
             {signedReversals && <Notice>
@@ -1002,6 +1047,7 @@ function Review() {
                                     <option value="verified">Verified ({counts.verified || 0})</option>
                                     <option value="posted">Posted ({counts.posted || 0})</option>
                                     <option value="attention">Needs attention ({counts.attention || 0})</option>
+                                    <option value="missing_details">Blank details ({counts.missing_details || 0})</option>
                                 </select>
                             </label>
                         )}
@@ -1011,14 +1057,14 @@ function Review() {
                         }}>Done</button>
                     </ColumnFilterPopup>
                 )}
-                {(hasFilters || counts.attention > 0 || totalsDiffer) && (
+                {(hasFilters || !needsRecheck && counts.attention > 0 || totalsDiffer) && (
                     <div className="bank-filter-summary">
                         {totalsDiffer && (
                             <button className="bank-attention-link" onClick={editMetadata}>
                                 Statement totals differ · Review totals
                             </button>
                         )}
-                        {counts.attention > 0 && (
+                        {!needsRecheck && counts.attention > 0 && (
                             <button
                                 className="bank-attention-link"
                                 onClick={() =>
@@ -1091,7 +1137,7 @@ function Review() {
                         <colgroup>
                             <col style={{width:32}} /><col style={{width:36}} /><col style={{width:105}} />
                             <col style={{width:320}} /><col style={{width:105}} /><col style={{width:110}} />
-                            <col style={{width:175}} />{showBalance && <col style={{width:110}} />}<col style={{width:145}} /><col style={{width:64}} />
+                            <col style={{width:175}} />{showBalance && <col style={{width:110}} />}<col style={{width:145}} /><col style={{width:80}} />
                         </colgroup>
                         <thead>
                             <tr>
@@ -1212,7 +1258,7 @@ function Review() {
                                     </span>
                                 </th>
                                 <th scope="col">
-                                    <span className="sr-only">Action</span>
+                                    Actions
                                 </th>
                             </tr>
                         </thead>
@@ -1220,7 +1266,7 @@ function Review() {
                             {!loading &&
                                 !rowsError &&
                                 rows.map((row, index) => (
-                                    <tr key={row.id} className={`${selected.has(row.id) ? 'is-selected' : ''} ${row.direction === 'Withdrawal' ? 'is-debit' : row.direction === 'Deposit' ? 'is-credit' : ''}`}>
+                                    <tr key={row.id} className={`${!needsRecheck && row.math_mismatch_flag === 1 ? 'is-math-mismatch' : ''} ${selected.has(row.id) ? 'is-selected' : ''} ${row.direction === 'Withdrawal' ? 'is-debit' : row.direction === 'Deposit' ? 'is-credit' : ''}`}>
                                         <td>
                                             <input
                                                 type="checkbox"
@@ -1230,10 +1276,13 @@ function Review() {
                                                 onChange={() => selectRow(row.id)}
                                             />
                                         </td>
-                                        <td className="bank-serial">{(result.page - 1) * pageSize + index + 1}</td>
+                                        <td className="bank-serial">{row.validation_index != null ? row.validation_index + 1 : (result.page - 1) * pageSize + index + 1}</td>
                                         <td className="bank-date">{cell(row,'tx_date',fmtDate(row.tx_date),'date')}</td>
                                         <td className="bank-narration-cell">{cell(row,'narration',row.narration || 'Add narration')}
-                                            {row.cheque_no && <small className="bank-reference">Ref: {row.cheque_no}</small>}
+                                            {!row.verified && !isLocked(row) && blankBankDetails(row).length > 0 &&
+                                                <button type="button" className="bank-blank-details" onClick={() => openEditor(row)}>
+                                                    Review blank {blankBankDetails(row).join(' and ')}
+                                                </button>}
                                         </td>
                                         <td className="bank-numeric">{cell(row,'amount',`₹${amountFormatter.format(String(row.amount).replace(/^-/, ''))}`,'number')}</td>
                                         <td>{cell(row,'tx_type',row.tx_type,'text',voucherTypes.map(value => ({value,label:value})))}</td>
@@ -1242,14 +1291,14 @@ function Review() {
                                         <td>
                                             <button
                                                 className="bank-status-button"
-                                                aria-label={`Review transaction ${row.id}: ${isPosted(row) ? 'Posted' : row.posting_batch_id ? 'Posting locked' : row.verified ? 'Verified' : 'Pending'}`}
+                                                aria-label={`Review transaction ${row.id}: ${isPosted(row) ? 'Posted' : row.posting_batch_id ? 'Posting locked' : !needsRecheck && row.math_mismatch_flag === 1 ? 'Needs review' : row.verified ? 'Verified' : 'Pending'}`}
                                                 onClick={() => openEditor(row)}
                                             >
                                                 <StatusBadge
                                                     status={
                                                         row.posting_batch_id ? 'uncertain' : isPosted(row)
                                                             ? 'posted'
-                                                            : row.math_mismatch_flag === 1
+                                                            : !needsRecheck && row.math_mismatch_flag === 1
                                                               ? 'mismatch'
                                                               : row.verified
                                                                 ? 'verified'
@@ -1259,7 +1308,7 @@ function Review() {
                                                 <ChevronRight size={14} />
                                             </button>
                                         </td>
-                                        <td className="bank-row-actions">
+                                        <td className="bank-row-actions"><div>
                                             <button className="icon-button" aria-label={`Open transaction ${row.id}`} onClick={() => openEditor(row)}><ChevronRight size={14} /></button>
                                             <button
                                                 className="icon-button"
@@ -1269,7 +1318,7 @@ function Review() {
                                             >
                                                 <Trash2 size={14} />
                                             </button>
-                                        </td>
+                                        </div></td>
                                     </tr>
                                 ))}
                         </tbody>
@@ -1305,7 +1354,10 @@ function Review() {
                                 className="form-control"
                                 value={pageSize}
                                 onChange={(e) => {
-                                    setPageSize(Number(e.target.value))
+                                    const size = Number(e.target.value)
+                                    setPageSize(size)
+                                    try { localStorage.setItem('bank_review_page_size', String(size)) }
+                                    catch { /* The current selection still works without persistence. */ }
                                     setPage(1)
                                     setSelected(new Set())
                                 }}
@@ -1443,8 +1495,9 @@ function Review() {
                             <div>
                                 <h2>Statement details</h2>
                                 <p>
-                                    Enter totals printed on the source statement to check extracted entries.
+                                    Enter totals printed on the source statement to check extracted entries. Clearing an existing total requires a source-review reason.
                                 </p>
+                                <label>Source-review reason (required when clearing a total)<input value={metadata.summary_change_reason || ''} maxLength={1000} onChange={e => setMetadata(previous => ({ ...previous, summary_change_reason: e.target.value }))}/></label>
                             </div>
                             <button
                                 type="button"

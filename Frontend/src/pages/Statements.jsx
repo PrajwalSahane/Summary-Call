@@ -1,11 +1,11 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertCircle, ArrowDown, ArrowRight, Building2, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Ellipsis, FileText, RefreshCw, Search, SlidersHorizontal, Trash2, UploadCloud, X } from 'lucide-react'
-import { useToast } from '../contexts'
+import { useToast, useUploads } from '../contexts'
 import { EmptyState, Modal, Notice, StatusBadge } from '../components/WorkspaceUI'
-import { statementsApi } from '../api'
+import { statementsApi, waitForProcessingPoll } from '../api'
 import { fmtDate, fmtDateTime } from '../utils'
-import UploadModal from '../components/StatementUpload'
+import { deleteStatements } from '../utils/deleteStatements'
 import { SmoothProgressBlock } from '../SmoothProgress'
 import '../styles/statement-library.css'
 
@@ -34,27 +34,24 @@ export default function Statements() {
     const [filtersOpen, setFiltersOpen] = useState(false)
     const [draftFilters, setDraftFilters] = useState(emptyFilters)
     const [filterError, setFilterError] = useState('')
+    const [selection, setSelection] = useState({ listing: null, ids: [] })
+    const selected = selection.listing === listing ? selection.ids : []
+    const selectedStatements = stmts.filter(statement => selected.includes(statement.id))
     const [deleteTarget, setDeleteTarget] = useState(null)
     const [deleting, setDeleting] = useState(false)
     const [deleteError, setDeleteError] = useState('')
     const [uploadParams, setUploadParams] = useSearchParams()
-    const [uploads, setUploads] = useState(() => uploadParams.get('upload') === '1' ? [crypto.randomUUID()] : [])
-    const [activeUploadId, setActiveUploadId] = useState(() => uploads[0] || null)
-
-    function openUpload() {
-        const id = crypto.randomUUID()
-        setUploads(current => [...current, id])
-        setActiveUploadId(id)
-    }
-    function closeUpload(id) {
-        setUploads(current => current.filter(uploadId => uploadId !== id))
-        setActiveUploadId(current => current === id ? null : current)
-        if (uploadParams.has('upload')) {
-            const next = new URLSearchParams(uploadParams)
-            next.delete('upload')
-            setUploadParams(next, { replace: true })
-        }
-    }
+    const { openUpload, uploadVersion } = useUploads()
+    const openedFromQuery = useRef(false)
+    useEffect(() => {
+        if (uploadParams.get('upload') !== '1') { openedFromQuery.current = false; return }
+        if (openedFromQuery.current) return
+        openedFromQuery.current = true
+        openUpload()
+        const next = new URLSearchParams(uploadParams)
+        next.delete('upload')
+        setUploadParams(next, { replace: true })
+    }, [openUpload, uploadParams, setUploadParams])
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -88,25 +85,19 @@ export default function Statements() {
     useEffect(() => {
         load()
         return () => { requestId.current += 1 }
-    }, [load])
-
-    const goToFirstPageAndRefresh = useCallback(() => {
-        if (listing.page !== 1) setListing(current => ({ ...current, page: 1 }))
-        else load()
-    }, [listing.page, load])
+    }, [load, uploadVersion])
 
     const processingIdsKey = useMemo(() => JSON.stringify(stmts.filter(s => s.status === 'processing').map(s => s.id)), [stmts])
     useEffect(() => {
         const ids = JSON.parse(processingIdsKey)
         if (!ids.length) return
-        let cancelled = false
-        let inFlight = false
-        async function tick() {
-            if (cancelled || inFlight) return
-            inFlight = true
-            try {
-                const responses = await Promise.allSettled(ids.map(id => statementsApi.processingStatus(id)))
-                if (cancelled) return
+        const controller = new AbortController()
+        const { signal } = controller
+        async function monitor() {
+            let failures = 0
+            while (!signal.aborted) {
+                const responses = await Promise.allSettled(ids.map(id => statementsApi.processingStatus(id, { signal })))
+                if (signal.aborted) return
                 const results = responses.filter(response => response.status === 'fulfilled').map(response => response.value.data)
                 if (results.some(result => ['complete', 'failed'].includes(result.status))) {
                     await load()
@@ -116,11 +107,13 @@ export default function Statements() {
                     const update = results.find(result => result.id === statement.id)
                     return update && statement.status === 'processing' ? { ...statement, job_progress: update.job_progress } : statement
                 }))
-            } finally { inFlight = false }
+                failures = responses.some(response => response.status === 'rejected') ? failures + 1 : 0
+                try { await waitForProcessingPoll(Math.min(30000, 2000 * 2 ** Math.max(0, failures - 1)), { signal }) }
+                catch { return }
+            }
         }
-        tick()
-        const interval = setInterval(tick, 2000)
-        return () => { cancelled = true; clearInterval(interval) }
+        monitor()
+        return () => controller.abort()
     }, [processingIdsKey, load])
 
     function clearFilters() {
@@ -148,13 +141,14 @@ export default function Statements() {
         setDeleting(true)
         setDeleteError('')
         try {
-            await statementsApi.delete(deleteTarget.id)
-            setDeleteTarget(null)
-            toast('Statement deleted', 'success')
-            if (stmts.length === 1 && listing.page > 1) setListing(current => ({ ...current, page: current.page - 1 }))
-            else await load()
-        } catch {
-            setDeleteError('This statement could not be deleted. Please try again.')
+            const { deleted, failed } = await deleteStatements(deleteTarget, statementsApi.delete)
+            setSelection({ listing, ids: selected.filter(id => !deleted.includes(id)) })
+            if (deleted.length) toast(`${deleted.length} statement${deleted.length === 1 ? '' : 's'} deleted`, 'success')
+            if (failed.length) {
+                setDeleteTarget(failed)
+                setDeleteError(`${failed.length} statement${failed.length === 1 ? '' : 's'} could not be deleted. They may have protected transactions, or the connection may have been interrupted. You can retry; successfully deleted statements will not be retried.`)
+            } else setDeleteTarget(null)
+            await load()
         } finally { setDeleting(false) }
     }
 
@@ -217,6 +211,11 @@ export default function Statements() {
                     </button>)}
                 </div>}
                 <div className="library-results-heading">
+                    <label><input type="checkbox" aria-label="Select all statements on this page" disabled={loading || deleting || Boolean(loadError) || !stmts.length}
+                        checked={stmts.length > 0 && selectedStatements.length === stmts.length}
+                        ref={element => { if (element) element.indeterminate = selectedStatements.length > 0 && selectedStatements.length < stmts.length }}
+                        onChange={event => setSelection({ listing, ids: event.target.checked ? stmts.map(statement => statement.id) : [] })} /> Select page</label>
+                    {selectedStatements.length > 0 && <button type="button" className="btn btn-danger btn-sm" disabled={loading || deleting || Boolean(loadError)} onClick={() => { setDeleteError(''); setDeleteTarget(selectedStatements) }}><Trash2 size={14} aria-hidden /> Delete selected ({selectedStatements.length})</button>}
                     <p role="status">{loading ? 'Loading statements…' : loadError ? 'Statements unavailable' : <><strong>{total.toLocaleString('en-IN')}</strong> {hasFilters ? 'matching ' : ''}statement{total === 1 ? '' : 's'}</>}</p>
                     {hasFilters ? <button type="button" className="library-clear" onClick={clearFilters}>Clear filters <X size={12} aria-hidden /></button> : <span><ArrowDown size={13} aria-hidden /> Newest first</span>}
                 </div>
@@ -227,6 +226,8 @@ export default function Statements() {
                         <thead><tr><th scope="col">Statement</th><th scope="col">Period &amp; processed date</th><th scope="col">Transactions</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                         <tbody>{!loading && stmts.map(statement => <tr key={statement.id}>
                             <td className="library-identity"><div className="library-identity-inner">
+                                <input type="checkbox" aria-label={`Select statement ${statement.id}`} checked={selected.includes(statement.id)} disabled={deleting}
+                                    onChange={event => setSelection({ listing, ids: event.target.checked ? [...selected, statement.id] : selected.filter(id => id !== statement.id) })} />
                                 <span className="library-document-icon"><FileText size={22} strokeWidth={1.5} aria-hidden /></span>
                                 <div><Link className="library-bank" to={`/review/${statement.id}`} title={statement.bank_name || 'Bank statement'}>{statement.bank_name || 'Bank statement'}</Link>
                                     <span className="library-company" title={statement.company_name}><Building2 size={12} aria-hidden />{statement.company_name || 'Company not available'}{statement.account_no && <span>· ••••{String(statement.account_no).slice(-4)}</span>}</span>
@@ -245,7 +246,7 @@ export default function Statements() {
                                     if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary').focus() }
                                 }}>
                                     <summary aria-label={`More actions for statement ${statement.id}`}><Ellipsis size={18} aria-hidden /></summary>
-                                    <button type="button" onClick={event => { event.currentTarget.closest('details').open = false; setDeleteError(''); setDeleteTarget(statement) }}><Trash2 size={14} aria-hidden /> Delete statement</button>
+                                    <button type="button" onClick={event => { event.currentTarget.closest('details').open = false; setDeleteError(''); setDeleteTarget([statement]) }}><Trash2 size={14} aria-hidden /> Delete statement</button>
                                 </details>
                             </div></td>
                         </tr>)}</tbody>
@@ -268,11 +269,10 @@ export default function Statements() {
             <p className="library-footnote"><CheckCircle2 size={14} aria-hidden /> Your statements stay here after review. Posting to Tally is always a separate step.</p>
 
             {deleteTarget && <Modal label="Delete statement" busy={deleting} onClose={() => setDeleteTarget(null)} className="library-delete-dialog">
-                <header className="dialog-header"><h2>Delete this statement?</h2><button type="button" className="icon-button" aria-label="Close delete dialog" disabled={deleting} onClick={() => setDeleteTarget(null)}><X size={18} /></button></header>
-                <div className="library-delete-body"><strong>{deleteTarget.bank_name || 'Bank statement'}</strong><p>{deleteTarget.company_name} · {statementPeriod(deleteTarget)}</p><p>This will delete the statement and its transactions. This action cannot be undone.</p>{deleteError && <Notice tone="error">{deleteError}</Notice>}</div>
-                <footer className="dialog-footer"><button type="button" className="btn btn-ghost" disabled={deleting} onClick={() => setDeleteTarget(null)}>Cancel</button><button type="button" className="btn btn-danger" disabled={deleting} onClick={deleteStatement}>{deleting ? 'Deleting…' : 'Delete statement'}</button></footer>
+                <header className="dialog-header"><h2>Delete {deleteTarget.length} statement{deleteTarget.length === 1 ? '' : 's'}?</h2><button type="button" className="icon-button" aria-label="Close delete dialog" disabled={deleting} onClick={() => setDeleteTarget(null)}><X size={18} /></button></header>
+                <div className="library-delete-body"><ul>{deleteTarget.map(statement => <li key={statement.id}><strong>{statement.bank_name || 'Bank statement'}</strong><p>{statement.company_name} · {statementPeriod(statement)}</p></li>)}</ul><p>This will delete the selected statements and their transactions. This action cannot be undone. Statements with entries posted to Tally cannot be deleted.</p>{deleteError && <Notice tone="error">{deleteError}</Notice>}</div>
+                <footer className="dialog-footer"><button type="button" className="btn btn-ghost" disabled={deleting} onClick={() => setDeleteTarget(null)}>Cancel</button><button type="button" className="btn btn-danger" disabled={deleting} onClick={deleteStatement}>{deleting ? 'Deleting…' : `Delete ${deleteTarget.length} statement${deleteTarget.length === 1 ? '' : 's'}`}</button></footer>
             </Modal>}
-            <div className="statement-imports">{uploads.map(id => <UploadModal key={id} minimized={activeUploadId !== id} onMinimize={() => setActiveUploadId(null)} onRestore={() => setActiveUploadId(id)} onClose={() => closeUpload(id)} onSuccess={goToFirstPageAndRefresh} />)}</div>
         </div>
     )
 }

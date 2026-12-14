@@ -1,3 +1,4 @@
+from accounting.statement_hints import source_hash as source_digest
 """PDF extraction, overlap handling and saved ledger choices for bank imports."""
 import asyncio
 import logging
@@ -16,6 +17,7 @@ from accounting import entitlements, extraction_diagnostics
 from accounting.local_recovery import extract_local_candidates
 from accounting.imports import ImportProblem
 from accounting.local_contract import _valid_local_candidate
+from accounting.processing_errors import FullAIExtractionDisabled, MESSAGES
 from Database.supabasedb import _get_pool as accounting_pool
 from settings import get_settings
 from AI import openrouter
@@ -82,7 +84,9 @@ def _adapt_transaction(txn: dict) -> dict:
         "Confidence_Score":      0,
         "Clean_Entity_Name":     None,
         "pdf_page":              pdf_page,
+        **({'source_id': txn['source_id']} if txn.get('source_id') else {}),
         **({'source_rects': txn['source_rects']} if txn.get('source_rects') else {}),
+        **({'source_blank_fields': txn['source_blank_fields']} if txn.get('source_blank_fields') else {}),
         **({'source_reversal': txn['source_reversal']} if txn.get('source_reversal') else {}),
         **({'references': txn['references']} if txn.get('references') else {}),
         **({'source_order': txn['source_order']} if 'source_order' in txn else {}),
@@ -273,6 +277,11 @@ async def extract_from_saved_pdf(file_path, bank_name, company_id, log_name, job
         result = await _extract_pdf(file_path, bank_name, company_id, log_name, job_id=job_id)
         route = result.get('_extraction_route', 'local' if result.get('validation_report', {}).get('extraction', {}).get('method') == 'local' else 'ai')
         result.pop('_extraction_route', None)
+        from AI.openrouter import logger
+        usage = result.get('genai_usage', {})
+        logger.info('statement_extraction_usage route=%s prompt_tokens=%s output_tokens=%s thinking_tokens=%s',
+                    route, *(usage.get(key) if usage.get(key) is not None else 'unknown'
+                             for key in ('prompt', 'output', 'thinking')))
         status, reason = 'complete', None
         return result
     except ImportProblem:
@@ -315,7 +324,16 @@ async def _extract_pdf(file_path, bank_name, company_id, log_name, job_id=None):
         if candidate.get('accepted') and not _valid_local_candidate(candidate):
             candidate = {'accepted': False, 'reasons': ['invalid_local_result']}
         review_required = candidate.get('review_required') is True and _valid_local_candidate(candidate, for_review=True)
-        if candidate.get('accepted') or review_required:
+        from accounting.local_contract import safe_draft
+        from accounting.extraction_review import build
+        if not candidate.get('accepted') and not review_required:
+            draft = safe_draft(candidate)
+            if draft:
+                candidate = draft
+        draft_required = candidate.get('draft') is True
+        if candidate.get('accepted') or review_required or draft_required:
+            source_hash = source_digest(file_path)
+            review = build(candidate, source_hash)
             txns = [_adapt_transaction(row) for row in candidate['transactions']]
             summary = candidate.get('summary', {})
             printed_summary = candidate.get('summary_evidence', {}).get('printed_summary')
@@ -323,10 +341,11 @@ async def _extract_pdf(file_path, bank_name, company_id, log_name, job_id=None):
                                                   printed_summary=printed_summary, source_activities=candidate.get('source_activities', []))
             txns = validation['transactions']
             report = validation['report']
-            if (report['status'] == 'FAILED' and not review_required) or (review_required and report['status'] != 'FAILED'):
+            if not draft_required and ((report['status'] == 'FAILED' and not review_required) or (review_required and report['status'] != 'FAILED')):
                 candidate = {'accepted': False, 'reasons': ['local_validation_failed']}
                 review_required = False
-        if candidate.get('accepted') or review_required:
+        if candidate.get('accepted') or review_required or draft_required:
+            report['review'] = review
             report['extraction'] = {'method': 'local', 'pages': candidate.get('pages', []),
                                     'page_count': candidate['page_count'], 'ocr_page_count': candidate.get('ocr_page_count', 0),
                                     'missing_metadata': candidate.get('missing_metadata', []),
@@ -340,9 +359,10 @@ async def _extract_pdf(file_path, bank_name, company_id, log_name, job_id=None):
                 report['extraction']['guidance'] = guidance
             if recipe_info is not None:
                 report['extraction']['recipe'] = recipe_info
-                report['checks']['recipe_evidence'] = {'ok': not recipe_info['blockers'], 'reasons': recipe_info['blockers']}
-                if recipe_info['blockers']:
-                    report['status'] = 'FAILED'
+                from accounting.bank_review import apply_extraction_checks
+                apply_extraction_checks(report, report['extraction'])
+            from accounting.extraction_review import refresh
+            refresh(report)
             await apply_saved_ledger_mappings(txns, company_id)
             if job_id is not None:
                 await entitlements.job_progress(await accounting_pool(), job_id, 97, 'Finishing up…')
@@ -358,9 +378,11 @@ async def _extract_pdf(file_path, bank_name, company_id, log_name, job_id=None):
                     **({'_extraction_route': candidate['selected_strategy']} if candidate.get('selected_strategy') in ('local_slm', 'layout_guidance', 'recipe_first', 'config_first') else {}),
                     'ocr_page_count': candidate.get('ocr_page_count', 0),
                     'genai_usage': recipe_info['tokens'] if recipe_info is not None else guidance['tokens'] if guidance is not None else {'prompt': 0, 'output': 0, 'thinking': 0}, 'odl_layout': None}
-        print('[Upload] Local extraction requires fallback: ' + ','.join(candidate.get('reasons', [])))
+        print('[Upload] Local extraction needs review: ' + ','.join(candidate.get('reasons', []))
+              + '; blockers: ' + ','.join((recipe_info or {}).get('blockers', [])))
     if strategy == 'recipe_first':
         raise ImportProblem('The local statement evidence needs review. Full-document AI is disabled for this route.')
+    _require_full_ai_enabled()
     # Whole-document fallback keeps the existing overlap/page ownership contract.
     result = await _extract_from_ai(file_path, bank_name, company_id, log_name, job_id=job_id)
     if recipe_info is not None:
@@ -370,6 +392,11 @@ async def _extract_pdf(file_path, bank_name, company_id, log_name, job_id=None):
         _merge_genai_usage(result['genai_usage'], guidance['tokens'])
         result['validation_report'].setdefault('extraction', {})['guidance'] = guidance
     return result
+
+
+def _require_full_ai_enabled():
+    if not get_settings().BANK_FULL_AI_ENABLED:
+        raise FullAIExtractionDisabled(MESSAGES['full_ai_extraction_disabled'])
 
 
 async def _extract_from_ai(
@@ -382,6 +409,8 @@ async def _extract_from_ai(
     """
     Per-page markdown (Mistral or library, or auto-detected per PDF) → Gemini batches + summary → validation.
     """
+
+    _require_full_ai_enabled()
 
     async def _job(pct: int, stage: str) -> None:
         if job_id is not None:

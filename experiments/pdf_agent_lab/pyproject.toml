@@ -1,0 +1,28 @@
+[project]
+name = "accounting-pdf-agent-lab"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "pymupdf==1.27.2.2",
+  "pdfplumber==0.11.10",
+  "pydantic==2.12.5",
+  "defusedxml==0.7.1",
+  "python-dotenv==1.2.2",
+  "httpx==0.28.1",
+]
+
+[tool.uv]
+package = false
+
+# Match the existing application lock; this experiment does not upgrade dependencies.
+constraint-dependencies = [
+  "annotated-types==0.7.0",
+  "anyio==4.12.1",
+  "certifi==2026.2.25",
+  "cffi==2.0.0",
+  "charset-normalizer==3.4.4",
+  "cryptography==50.0.1",
+  "idna==3.19",
+  "typing-extensions==4.15.0",
+  "typing-inspection==0.4.2",
+]

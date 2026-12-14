@@ -280,7 +280,6 @@
 .bank-ledger-missing {
     color: var(--indigo);
 }
-.bank-reference,
 .bank-voucher-type {
     display: block;
     color: var(--text-3);
@@ -510,3 +509,30 @@
         gap: 12px;
     }
 }
+
+.bank-blank-details {
+    display: block;
+    margin-top: 4px;
+    padding: 2px 6px;
+    border: 1px solid #d69e36;
+    border-radius: 4px;
+    background: #fff4da;
+    color: #744600;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.extraction-review { margin: .5rem 0; padding: .65rem .85rem; border: 1px solid var(--border, #ddd); border-radius: 8px; }
+.extraction-review.needs-attention { border-color: #d6bb72; background: #fffaf0; }
+.extraction-review > summary { cursor: pointer; }
+.extraction-review > summary > span { float: right; margin-left: 1rem; text-decoration: underline; }
+.extraction-review[open] > summary { margin-bottom: .75rem; }
+.extraction-review p { margin: .5rem 0; }
+.extraction-review li { padding: .6rem 0; border-bottom: 1px solid #ddd; }
+.extraction-review button { margin: .25rem .4rem .25rem 0; }
+.source-decision { display: grid; gap: .6rem; margin-top: 1rem; }
+.source-decision label { display: block; }
+.source-decision textarea { display: block; width: 100%; min-height: 5rem; }
+.source-region-preview { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; }

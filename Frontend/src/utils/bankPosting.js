@@ -21,25 +21,13 @@ export function eligibleBankRows(rows) {
     )
 }
 
-/** Reserve before sending; even an interrupted bridge call must record an uncertain result. */
-export async function submitBankPosting({ request, config, prepare, send, record }) {
+/** Browser requests dispatch; the enrolled bridge alone reports the result. */
+export async function submitBankPosting({ request, config, prepare, send, status }) {
     const batch = await prepare(request)
     let result
-    try {
-        result = await send(batch.xml, {
-            ...config,
-            tallyCompany: batch.company,
-            tallyUrl: batch.tally_url,
-        }, { importKind: 'vouchers' })
-    } catch (error) {
-        result = { ok: false, status: 0, data: null, message: error.message || 'The bridge response was interrupted.' }
-    }
-    let outcome
-    try {
-        outcome = await record(batch.token, result)
-    } catch {
-        throw new Error('The posting result could not be recorded. These entries remain locked. Use Check posting status before continuing.')
-    }
+    try { result = await send(batch.token, config) }
+    catch (error) { result = { ok: false, message: error.message } }
+    const outcome = await status(batch.token)
     return { batch, result, outcome }
 }
 

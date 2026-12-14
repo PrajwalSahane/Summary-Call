@@ -1,5 +1,11 @@
 # Code quality and optimization plan
 
+[COMPACT_LAYOUT_GUIDANCE.md](COMPACT_LAYOUT_GUIDANCE.md) records the disabled cloud structure-guidance stage, source-bound metadata, token accounting, and release gates.
+
+Latest extraction implementation (15 September 2026):
+[LIBRARY_EXTRACTION.md](LIBRARY_EXTRACTION.md) records the library-first bank PDF
+route, whole-document AI fallback, dependency costs, corpus results, and tests.
+
 Latest bank-only hardening results (12 September 2026):
 [RELEASE_HARDENING.md](RELEASE_HARDENING.md). This covers exact money, bounded
 imports, private database access, source storage, worker costs, CI and the current
@@ -192,3 +198,12 @@ the new review files: MIT license, Node >=14 (tested with Node 24.20.0), 9.93 MB
 unpacked tool size and zero production bundle cost. No project runtime dependency
 or lockfile was added for the formatter. The stable release notes were reviewed at
 [Prettier 3.9 release notes](https://prettier.io/blog/2026/06/27/3.9.0.html).
+
+### Bank statement reliability hardening (2026-10-04)
+
+Blocked drafts, versioned source issues, audited reviewer decisions and posting
+source checks now share `accounting/extraction_review.py`. The existing
+revalidation flag updates are shared rather than duplicated. No runtime
+library was added. The measured corpus, isolated paid comparison, test evidence
+and unmet launch gates are documented in
+[BANK_STATEMENT_RELIABILITY_HARDENING.md](BANK_STATEMENT_RELIABILITY_HARDENING.md).

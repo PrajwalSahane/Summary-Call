@@ -1,0 +1,1334 @@
+{
+  "date": "2026-09-19",
+  "feature_enabled": false,
+  "production_enabled": false,
+  "model_prompt_version": "source-hints-v7",
+  "prompt_sha256": "ad5f83c6aab319f7a81bb3412ca19cff6f44d16595c1b2c71ac4c96e472eb60f",
+  "runtime_pin": {
+    "model": "Spark-X2.5-4B-Q4_K_M",
+    "model_revision": "902d865994943ab9235670e24f01846ee06091f2",
+    "model_license": "Apache-2.0",
+    "model_url": "https://huggingface.co/XHToken/Spark-X2.5-4B-GGUF/resolve/902d865994943ab9235670e24f01846ee06091f2/Spark-X2.5-4B-Q4_K_M.gguf",
+    "model_sha256": "adfcfa19a4ed6a5985da8bf565fe15f8e1a7e131d79bae2d19d48d1c40109428",
+    "runtime_version": "v0.4.1",
+    "runtime_build": "b10964",
+    "runtime_license": "MIT",
+    "runtime_url": "https://github.com/ggml-org/llama.cpp/releases/download/b10964/llama-b10964-bin-ubuntu-vulkan-x64.tar.gz",
+    "runtime_sha256": "55d1e58e14c11eedea090bf088fdeefbfe7b4b09ee03bf6dba9834651769afcf",
+    "runtime_commit": "b29c606e28a01b1bc8c1351026a0fa6e616bf6c4",
+    "runtime_tag_object": "29aaf1c27faa48292357cea2120d94114a545006"
+  },
+  "pdf_cases": 1148,
+  "unique_pdf_hashes": 1148,
+  "frozen_corpus": {
+    "documents": 1021,
+    "routes": {
+      "ai": 487,
+      "reject": 45,
+      "local": 489
+    },
+    "extraction_methods": {
+      "ai": 487,
+      "reject": 45,
+      "local": 489
+    },
+    "wrong_route_ids": [
+      "ayonpal-astra-premier-checking-jan-2026",
+      "ayonpal-meridian-salary-account-feb-2026",
+      "ayonpal-northstar-business-current-mar-2026"
+    ],
+    "incorrect_accepted_ids": [],
+    "accepted_unlabelled_ids": [],
+    "by_source": {
+      "agami": {
+        "documents": 400,
+        "routes": {
+          "ai": 400
+        },
+        "incorrect_accepted": 0
+      },
+      "ayonpal": {
+        "documents": 3,
+        "routes": {
+          "ai": 3
+        },
+        "incorrect_accepted": 0
+      },
+      "bankstatemently": {
+        "documents": 5,
+        "routes": {
+          "reject": 5
+        },
+        "incorrect_accepted": 0
+      },
+      "private": {
+        "documents": 10,
+        "routes": {
+          "local": 7,
+          "ai": 3
+        },
+        "incorrect_accepted": 0
+      },
+      "synthetic": {
+        "documents": 603,
+        "routes": {
+          "local": 482,
+          "ai": 81,
+          "reject": 40
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_family": {
+      "Agami_Type1": {
+        "documents": 200,
+        "routes": {
+          "ai": 200
+        },
+        "incorrect_accepted": 0
+      },
+      "Agami_Type2": {
+        "documents": 200,
+        "routes": {
+          "ai": 200
+        },
+        "incorrect_accepted": 0
+      },
+      "AyonPal_astra": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "AyonPal_meridian": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "AyonPal_northstar": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-001": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-002": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-003": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-004": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-005": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "ambiguous_sign": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "amount_drcr": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "balance_mismatch": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "blank_date_ditto": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "borderless": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "boundary": {
+        "documents": 2,
+        "routes": {
+          "local": 2
+        },
+        "incorrect_accepted": 0
+      },
+      "conflicting_metadata": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "continuation_only_page": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "credit_card": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "duplicate_glyphs": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "foreign_currency": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "header_only": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "invalid_money": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "lost_date": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "missing_account_metadata": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "missing_page": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "mixed": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "monthname_dates": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "multiaccount": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "multiline_narration_reference": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "multiple_date_columns": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "no_balances_equation": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "no_balances_totals": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "overdraft": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "page_totals_carryforward": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc01": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc02": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc03": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc04": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc05": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc06": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc07": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc08": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc09": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc10": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "reordered_columns": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "repeated_header_footer": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "repeated_identical_transaction": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "reverse_order": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "rotated_page": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "ruled_debit_credit": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "same_day_transactions": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "signed_amount": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "sparse_balance_with_totals": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "split_date_tokens": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "split_transaction_pages": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "timestamps": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "unassigned_financial_value": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "unknown_prose_inside_body": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "vertical_offset_financial_cells": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "watermark": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "wide_margins": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "wrapped_headings": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "yearless_period": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_split": {
+      "baseline": {
+        "documents": 10,
+        "routes": {
+          "local": 7,
+          "ai": 3
+        },
+        "incorrect_accepted": 0
+      },
+      "dev": {
+        "documents": 800,
+        "routes": {
+          "ai": 388,
+          "local": 378,
+          "reject": 34
+        },
+        "incorrect_accepted": 0
+      },
+      "holdout": {
+        "documents": 211,
+        "routes": {
+          "ai": 96,
+          "reject": 11,
+          "local": 104
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "reasons": {
+      "ambiguous_financial_row": 218,
+      "invalid_balance": 199,
+      "printed_summary_mismatch": 200,
+      "running_balance_mismatch": 214,
+      "unowned_continuation_text": 102,
+      "unresolved_date_content": 200,
+      "unresolved_diagonal_text": 200,
+      "unresolved_table_content": 203,
+      "unassigned_financial_value": 41,
+      "ambiguous_continuation_ownership": 4,
+      "needs_ocr": 207,
+      "unsupported_currency": 15,
+      "unsupported_credit_card": 11,
+      "invalid_column_ownership": 12,
+      "contradicts_printed_heading": 41,
+      "unsupported_multiple_accounts": 20,
+      "conflicting_statement_metadata": 20,
+      "printed_page_sequence_mismatch": 1,
+      "missing_account_number": 1
+    }
+  },
+  "new_slm": {
+    "documents": 120,
+    "routes": {
+      "local": 35,
+      "ai": 73,
+      "reject": 12
+    },
+    "extraction_methods": {
+      "local_slm": 35,
+      "ai": 73,
+      "reject": 12
+    },
+    "wrong_route_ids": [
+      "slm-aliases-01",
+      "slm-aliases-03",
+      "slm-wrapped-00",
+      "slm-wrapped-01",
+      "slm-wrapped-02",
+      "slm-wrapped-03",
+      "slm-wrapped-04",
+      "slm-wrapped-05",
+      "slm-posting_value-00",
+      "slm-posting_value-01",
+      "slm-posting_value-02",
+      "slm-posting_value-03",
+      "slm-posting_value-04",
+      "slm-posting_value-05",
+      "slm-drcr-00",
+      "slm-drcr-01",
+      "slm-drcr-02",
+      "slm-drcr-03",
+      "slm-drcr-04",
+      "slm-drcr-05",
+      "slm-signed-00",
+      "slm-signed-01",
+      "slm-signed-02",
+      "slm-signed-03",
+      "slm-signed-04",
+      "slm-signed-05",
+      "slm-sparse_balance-05",
+      "slm-shifted_pages-00",
+      "slm-shifted_pages-01",
+      "slm-shifted_pages-02",
+      "slm-shifted_pages-03",
+      "slm-shifted_pages-04",
+      "slm-shifted_pages-05",
+      "slm-continuations-01",
+      "slm-continuations-02",
+      "slm-continuations-03",
+      "slm-continuations-04"
+    ],
+    "incorrect_accepted_ids": [],
+    "accepted_unlabelled_ids": [],
+    "by_source": {
+      "synthetic_slm": {
+        "documents": 120,
+        "routes": {
+          "local": 35,
+          "ai": 73,
+          "reject": 12
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_family": {
+      "aliases": {
+        "documents": 10,
+        "routes": {
+          "local": 4,
+          "ai": 5,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "continuations": {
+        "documents": 10,
+        "routes": {
+          "local": 2,
+          "ai": 7,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "drcr": {
+        "documents": 10,
+        "routes": {
+          "ai": 9,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "no_balance": {
+        "documents": 10,
+        "routes": {
+          "local": 6,
+          "ai": 3,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "posting_value": {
+        "documents": 10,
+        "routes": {
+          "ai": 9,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "reordered": {
+        "documents": 10,
+        "routes": {
+          "local": 6,
+          "ai": 3,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "shifted_pages": {
+        "documents": 10,
+        "routes": {
+          "ai": 9,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "signed": {
+        "documents": 10,
+        "routes": {
+          "ai": 9,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "sparse_balance": {
+        "documents": 10,
+        "routes": {
+          "local": 5,
+          "ai": 4,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "summary_first": {
+        "documents": 10,
+        "routes": {
+          "local": 6,
+          "ai": 3,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "summary_middle": {
+        "documents": 10,
+        "routes": {
+          "local": 6,
+          "ai": 3,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "wrapped": {
+        "documents": 10,
+        "routes": {
+          "ai": 9,
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_split": {
+      "dev": {
+        "documents": 90,
+        "routes": {
+          "local": 23,
+          "ai": 58,
+          "reject": 9
+        },
+        "incorrect_accepted": 0
+      },
+      "holdout": {
+        "documents": 30,
+        "routes": {
+          "ai": 15,
+          "reject": 3,
+          "local": 12
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "reasons": {
+      "invalid_column_ownership": 19,
+      "ambiguous_financial_row": 8,
+      "printed_summary_mismatch": 20,
+      "running_balance_mismatch": 7,
+      "unsupported_multiple_accounts": 12,
+      "conflicting_statement_metadata": 21,
+      "contradicts_printed_heading": 10,
+      "invalid_amount_convention": 14,
+      "unassigned_heading_words": 4,
+      "missing_independent_monetary_check": 1
+    }
+  },
+  "additional_public": {
+    "documents": 6,
+    "routes": {
+      "local": 2,
+      "ai": 1,
+      "reject": 3
+    },
+    "extraction_methods": {
+      "local": 2,
+      "ai": 1,
+      "reject": 3
+    },
+    "wrong_route_ids": [],
+    "incorrect_accepted_ids": [],
+    "accepted_unlabelled_ids": [],
+    "by_source": {
+      "dhrumil": {
+        "documents": 3,
+        "routes": {
+          "local": 2,
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "exeter": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "rasterlift": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "uws": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_family": {
+      "dhrumil-a_table": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "dhrumil-b_lines": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "dhrumil-c_scanned": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "exeter-educational": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "rasterlift-northstar": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "uws-educational": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_split": {
+      "baseline": {
+        "documents": 6,
+        "routes": {
+          "local": 2,
+          "ai": 1,
+          "reject": 3
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "reasons": {
+      "needs_ocr": 1,
+      "unsupported_currency": 3
+    }
+  },
+  "native_regressions": [],
+  "private_regression": {
+    "documents": 7,
+    "rows": 3900,
+    "ordered_fields_match_baseline": true
+  },
+  "extended_hdfc": {
+    "pages": 88,
+    "rows": 767,
+    "ordered_rows_metadata_summaries_match_baseline": true,
+    "model_requests": 0,
+    "source_and_normalized_totals_preserved": true
+  },
+  "positive_families": {
+    "aliases": {
+      "positive": 6,
+      "exact_accepted": 4,
+      "positive_failure_reasons": {
+        "invalid_column_ownership": 2
+      }
+    },
+    "wrapped": {
+      "positive": 6,
+      "exact_accepted": 0,
+      "positive_failure_reasons": {
+        "conflicting_statement_metadata": 6
+      }
+    },
+    "reordered": {
+      "positive": 6,
+      "exact_accepted": 6,
+      "positive_failure_reasons": {}
+    },
+    "posting_value": {
+      "positive": 6,
+      "exact_accepted": 0,
+      "positive_failure_reasons": {
+        "contradicts_printed_heading": 6
+      }
+    },
+    "drcr": {
+      "positive": 6,
+      "exact_accepted": 0,
+      "positive_failure_reasons": {
+        "invalid_amount_convention": 5,
+        "unassigned_heading_words": 1
+      }
+    },
+    "signed": {
+      "positive": 6,
+      "exact_accepted": 0,
+      "positive_failure_reasons": {
+        "invalid_amount_convention": 6
+      }
+    },
+    "summary_first": {
+      "positive": 6,
+      "exact_accepted": 6,
+      "positive_failure_reasons": {}
+    },
+    "summary_middle": {
+      "positive": 6,
+      "exact_accepted": 6,
+      "positive_failure_reasons": {}
+    },
+    "no_balance": {
+      "positive": 6,
+      "exact_accepted": 6,
+      "positive_failure_reasons": {}
+    },
+    "sparse_balance": {
+      "positive": 6,
+      "exact_accepted": 5,
+      "positive_failure_reasons": {
+        "invalid_column_ownership": 1
+      }
+    },
+    "shifted_pages": {
+      "positive": 6,
+      "exact_accepted": 0,
+      "positive_failure_reasons": {
+        "invalid_column_ownership": 6
+      }
+    },
+    "continuations": {
+      "positive": 6,
+      "exact_accepted": 2,
+      "positive_failure_reasons": {
+        "invalid_column_ownership": 3,
+        "unassigned_heading_words": 1
+      }
+    }
+  },
+  "gates": {
+    "zero_known_incorrect_accepted": true,
+    "native_regressions_absent": true,
+    "negative_cases_correct": true,
+    "heldout_exact_positive_count": 12,
+    "heldout_positive_count": 18,
+    "heldout_exact_positive_fraction": 0.6666666666666666,
+    "heldout_90_percent_passed": false,
+    "every_heldout_family_rescued": false,
+    "local_enablement": false
+  },
+  "native_performance": {
+    "hdfc": {
+      "baseline": {
+        "median_ms": 19515.85,
+        "median_rss_kb": 93548
+      },
+      "current": {
+        "median_ms": 19636.62,
+        "median_rss_kb": 93532
+      },
+      "change_percent": 0.6188303353428237
+    },
+    "boundary-500-pages": {
+      "baseline": {
+        "median_ms": 7806.84,
+        "median_rss_kb": 101316
+      },
+      "current": {
+        "median_ms": 7901.87,
+        "median_rss_kb": 101504
+      },
+      "change_percent": 1.21726588478821
+    },
+    "boundary-10000-records": {
+      "baseline": {
+        "median_ms": 45640.07,
+        "median_rss_kb": 233360
+      },
+      "current": {
+        "median_ms": 45640.28,
+        "median_rss_kb": 233388
+      },
+      "change_percent": 0.00046012199368394846
+    }
+  },
+  "local_runtime_checks": {
+    "three_concurrent_requests": {
+      "passed": true,
+      "elapsed_seconds": 7.584031632000006
+    },
+    "cancel_releases_slot": {
+      "passed": true,
+      "elapsed_seconds": 0.2635887449996517
+    },
+    "context_limit": true,
+    "runtime_unavailable_falls_back": true,
+    "deadline_falls_back": true,
+    "local_authentication_required": true,
+    "three_concurrent_documents": {
+      "passed": true,
+      "elapsed_seconds": 35.66162090099988,
+      "rows": [
+        6,
+        6,
+        6
+      ]
+    },
+    "document_cancellation": true,
+    "extraction_worker_deadline": true,
+    "sampled_document_prompt_injection_rejected": [
+      "slm_invalid_evidence_or_response"
+    ],
+    "summary_outside_last_two_pages": {
+      "passed": true,
+      "pages": 4
+    }
+  },
+  "cold_warm": {
+    "process_start_seconds": 12.714356871999371,
+    "cache_note": "Fresh server process; OS and Vulkan shader caches were not cleared.",
+    "runs": [
+      {
+        "elapsed_ms": 27298.92,
+        "worker_rss_kb": 74248,
+        "slm_usage": {
+          "requests": 2,
+          "input_tokens": 5514,
+          "output_tokens": 363
+        },
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "rejected",
+            "elapsed_seconds": 0.318,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "text-tables",
+            "status": "rejected",
+            "elapsed_seconds": 0.2963,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "rejected",
+            "elapsed_seconds": 0.2763,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "rejected",
+            "elapsed_seconds": 0.1942,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "local_slm",
+            "elapsed_seconds": 25.9229,
+            "status": "accepted",
+            "reasons": []
+          }
+        ]
+      },
+      {
+        "elapsed_ms": 8876.63,
+        "worker_rss_kb": 74116,
+        "slm_usage": {
+          "requests": 2,
+          "input_tokens": 5514,
+          "output_tokens": 363
+        },
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "rejected",
+            "elapsed_seconds": 0.31,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "text-tables",
+            "status": "rejected",
+            "elapsed_seconds": 0.2984,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "rejected",
+            "elapsed_seconds": 0.2757,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "rejected",
+            "elapsed_seconds": 0.1858,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "local_slm",
+            "elapsed_seconds": 7.5792,
+            "status": "accepted",
+            "reasons": []
+          }
+        ]
+      },
+      {
+        "elapsed_ms": 8902.45,
+        "worker_rss_kb": 74188,
+        "slm_usage": {
+          "requests": 2,
+          "input_tokens": 5514,
+          "output_tokens": 363
+        },
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "rejected",
+            "elapsed_seconds": 0.3015,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "text-tables",
+            "status": "rejected",
+            "elapsed_seconds": 0.2992,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "rejected",
+            "elapsed_seconds": 0.2854,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "rejected",
+            "elapsed_seconds": 0.1857,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "local_slm",
+            "elapsed_seconds": 7.6103,
+            "status": "accepted",
+            "reasons": []
+          }
+        ]
+      }
+    ],
+    "server_memory": [
+      "VmHWM:\t 2673852 kB",
+      "VmRSS:\t 1172876 kB"
+    ],
+    "gpu_memory": "NVIDIA GeForce RTX 4060 Laptop GPU, 3161 MiB, 8188 MiB"
+  },
+  "verification": {
+    "pytest_passed": 709,
+    "frontend_test_files_passed": 10,
+    "ruff": "passed",
+    "frontend_lint": "passed",
+    "frontend_build": "passed",
+    "startup_js_kb": 420.39,
+    "startup_js_gzip_kb": 139.31,
+    "external_provider_requests": 0
+  },
+  "corpus_reconstruction": [
+    {
+      "id": "boundary-500-pages",
+      "previous_sha256": "fd570d69b857358669a6bb1ec5bc2d8521b1937f5c419de37b231f61cad0a847",
+      "sha256": "b36aaf10afe757c90e37ca2362a970418bea37651f10002b827b71db7b1780f2",
+      "reason": "Regenerated local boundary PDF; independently labelled generator retained"
+    },
+    {
+      "id": "boundary-10000-records",
+      "previous_sha256": "40be325b575dd129761ae4d96785ecc826de247f903da0b3ecadb3ae8a1db53b",
+      "sha256": "6b70e14189cd61a12b1ef60ca6722838333c498d1cff9de2cc4d6782c607cd9f",
+      "reason": "Regenerated local boundary PDF; independently labelled generator retained"
+    },
+    {
+      "id": "boundary-mixed",
+      "previous_sha256": "20290c3f24eddc51fe0634ad7803b56dfe1b5192ec92586b72925df6fabf0bad",
+      "sha256": "a629579494d5b08df53b2fb0a60a3113c01ca3a0323cb84ed43d220ac5ce0eff",
+      "reason": "Regenerated local boundary PDF; independently labelled generator retained"
+    }
+  ],
+  "limitations": [
+    "Synthetic families are renderer variants, not twelve independent real banks.",
+    "The 400 Agami files represent two principal layouts and paired digital/scanned versions; known source defects remain fallback cases.",
+    "Private narration/reference agreement with a frozen candidate is regression evidence, not independent human ground truth.",
+    "Fields marked unverified were not counted as correct.",
+    "AI routes are fallback decisions; paid providers were never executed.",
+    "Runtime cancellation timing under load includes queueing before the first streamed token.",
+    "Three historic boundary PDFs used previously audited regenerated hashes with unchanged label hashes."
+  ],
+  "runtime_stopped_after_tests": true,
+  "diagnostic_examples": {
+    "assisted": {
+      "status": "complete",
+      "route": "local_slm",
+      "source_pages": 2,
+      "final_attempt_pages": 2,
+      "render_seconds": 1.805245164999178,
+      "renderer_peak_rss_bytes": 106967040
+    },
+    "rejected": {
+      "status": "complete",
+      "route": "ai",
+      "source_pages": 2,
+      "final_attempt_pages": 2,
+      "render_seconds": 1.5524545079997552,
+      "renderer_peak_rss_bytes": 106971136
+    },
+    "continuation": {
+      "status": "complete",
+      "route": "local_slm",
+      "source_pages": 2,
+      "final_attempt_pages": 2,
+      "render_seconds": 1.5928186360006293,
+      "renderer_peak_rss_bytes": 106479616
+    },
+    "extended_hdfc": {
+      "status": "complete",
+      "route": "local",
+      "source_pages": 88,
+      "final_attempt_pages": 88,
+      "render_seconds": 22.995511260999592,
+      "renderer_peak_rss_bytes": 105816064
+    },
+    "boundary_500_pages": {
+      "status": "complete",
+      "route": "local",
+      "source_pages": 500,
+      "final_attempt_pages": 500,
+      "render_seconds": 95.64102099299998,
+      "renderer_peak_rss_bytes": 103051264
+    }
+  },
+  "final_source_hashes": {
+    "accounting/local_slm.py": "af83c85aff2a44b134bc975032976b8faa08cc956b642a7f3cbb953935b121fe",
+    "accounting/statement_hints.py": "efbc413a8ee4fa2ce45ea98d1c780f0f3ae1270d7d7f75312772341ea0bd386e",
+    "accounting/local_statement.py": "6b1a1b684501cbc16936c14487a953a0b3eb3f196f34db07dbd85eb8b8b499b2",
+    "accounting/local_recovery.py": "8f1b3902dbdac52de0199260eed5d9b130d795faf4c3a76ecdc1cfc16af6d4fe",
+    "scripts/generate_slm_cases.py": "675e20a8d98c6c9e731babb59892217390ad79da7fa15cb97862d15f883b100b",
+    "scripts/check_local_slm_runtime.py": "a06afc40e2f391ebcc1eb3f6eef85a6b2dbd7a3cbc66d111cf4315539960e29f",
+    "scripts/local_slm_runtime.py": "344e69954fc6ac99f331119fc649210a76f123863c3777c98fcdbf214356d772"
+  }
+}

@@ -1,0 +1,2296 @@
+{
+  "documents": 1021,
+  "routes": {
+    "ai": 487,
+    "reject": 45,
+    "local": 489
+  },
+  "wrong_route_ids": [
+    "ayonpal-astra-premier-checking-jan-2026",
+    "ayonpal-meridian-salary-account-feb-2026",
+    "ayonpal-northstar-business-current-mar-2026"
+  ],
+  "incorrect_accepted_ids": [],
+  "accepted_unlabelled_ids": [
+    "doc01",
+    "doc02",
+    "doc03",
+    "doc04",
+    "doc05",
+    "doc07",
+    "doc10"
+  ],
+  "by_source": {
+    "agami": {
+      "documents": 400,
+      "routes": {
+        "ai": 400
+      },
+      "incorrect_accepted": 0
+    },
+    "ayonpal": {
+      "documents": 3,
+      "routes": {
+        "ai": 3
+      },
+      "incorrect_accepted": 0
+    },
+    "bankstatemently": {
+      "documents": 5,
+      "routes": {
+        "reject": 5
+      },
+      "incorrect_accepted": 0
+    },
+    "private": {
+      "documents": 10,
+      "routes": {
+        "local": 7,
+        "ai": 3
+      },
+      "incorrect_accepted": 0
+    },
+    "synthetic": {
+      "documents": 603,
+      "routes": {
+        "local": 482,
+        "ai": 81,
+        "reject": 40
+      },
+      "incorrect_accepted": 0
+    }
+  },
+  "by_family": {
+    "Agami_Type1": {
+      "documents": 200,
+      "routes": {
+        "ai": 200
+      },
+      "incorrect_accepted": 0
+    },
+    "Agami_Type2": {
+      "documents": 200,
+      "routes": {
+        "ai": 200
+      },
+      "incorrect_accepted": 0
+    },
+    "AyonPal_astra": {
+      "documents": 1,
+      "routes": {
+        "ai": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "AyonPal_meridian": {
+      "documents": 1,
+      "routes": {
+        "ai": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "AyonPal_northstar": {
+      "documents": 1,
+      "routes": {
+        "ai": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "Bankstatemently_bsb-001": {
+      "documents": 1,
+      "routes": {
+        "reject": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "Bankstatemently_bsb-002": {
+      "documents": 1,
+      "routes": {
+        "reject": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "Bankstatemently_bsb-003": {
+      "documents": 1,
+      "routes": {
+        "reject": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "Bankstatemently_bsb-004": {
+      "documents": 1,
+      "routes": {
+        "reject": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "Bankstatemently_bsb-005": {
+      "documents": 1,
+      "routes": {
+        "reject": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "ambiguous_sign": {
+      "documents": 10,
+      "routes": {
+        "ai": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "amount_drcr": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "balance_mismatch": {
+      "documents": 10,
+      "routes": {
+        "ai": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "blank_date_ditto": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "borderless": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "boundary": {
+      "documents": 2,
+      "routes": {
+        "local": 2
+      },
+      "incorrect_accepted": 0
+    },
+    "conflicting_metadata": {
+      "documents": 10,
+      "routes": {
+        "reject": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "continuation_only_page": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "credit_card": {
+      "documents": 10,
+      "routes": {
+        "reject": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "duplicate_glyphs": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "foreign_currency": {
+      "documents": 10,
+      "routes": {
+        "reject": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "header_only": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "invalid_money": {
+      "documents": 10,
+      "routes": {
+        "ai": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "lost_date": {
+      "documents": 10,
+      "routes": {
+        "ai": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "missing_account_metadata": {
+      "documents": 10,
+      "routes": {
+        "ai": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "missing_page": {
+      "documents": 10,
+      "routes": {
+        "ai": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "mixed": {
+      "documents": 1,
+      "routes": {
+        "ai": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "monthname_dates": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "multiaccount": {
+      "documents": 10,
+      "routes": {
+        "reject": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "multiline_narration_reference": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "multiple_date_columns": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "no_balances_equation": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "no_balances_totals": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "overdraft": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "page_totals_carryforward": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc01": {
+      "documents": 1,
+      "routes": {
+        "local": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc02": {
+      "documents": 1,
+      "routes": {
+        "local": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc03": {
+      "documents": 1,
+      "routes": {
+        "local": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc04": {
+      "documents": 1,
+      "routes": {
+        "local": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc05": {
+      "documents": 1,
+      "routes": {
+        "local": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc06": {
+      "documents": 1,
+      "routes": {
+        "ai": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc07": {
+      "documents": 1,
+      "routes": {
+        "local": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc08": {
+      "documents": 1,
+      "routes": {
+        "ai": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc09": {
+      "documents": 1,
+      "routes": {
+        "ai": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "private-doc10": {
+      "documents": 1,
+      "routes": {
+        "local": 1
+      },
+      "incorrect_accepted": 0
+    },
+    "reordered_columns": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "repeated_header_footer": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "repeated_identical_transaction": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "reverse_order": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "rotated_page": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "ruled_debit_credit": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "same_day_transactions": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "signed_amount": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "sparse_balance_with_totals": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "split_date_tokens": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "split_transaction_pages": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "timestamps": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "unassigned_financial_value": {
+      "documents": 10,
+      "routes": {
+        "ai": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "unknown_prose_inside_body": {
+      "documents": 10,
+      "routes": {
+        "ai": 10
+      },
+      "incorrect_accepted": 0
+    },
+    "vertical_offset_financial_cells": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "watermark": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "wide_margins": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "wrapped_headings": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    },
+    "yearless_period": {
+      "documents": 16,
+      "routes": {
+        "local": 16
+      },
+      "incorrect_accepted": 0
+    }
+  },
+  "by_split": {
+    "baseline": {
+      "documents": 10,
+      "routes": {
+        "local": 7,
+        "ai": 3
+      },
+      "incorrect_accepted": 0
+    },
+    "dev": {
+      "documents": 800,
+      "routes": {
+        "ai": 388,
+        "local": 378,
+        "reject": 34
+      },
+      "incorrect_accepted": 0
+    },
+    "holdout": {
+      "documents": 211,
+      "routes": {
+        "ai": 96,
+        "reject": 11,
+        "local": 104
+      },
+      "incorrect_accepted": 0
+    }
+  },
+  "reasons": {
+    "ambiguous_financial_row": 240,
+    "invalid_balance": 199,
+    "printed_summary_mismatch": 200,
+    "running_balance_mismatch": 250,
+    "unowned_continuation_text": 102,
+    "unresolved_date_content": 200,
+    "unresolved_diagonal_text": 200,
+    "unresolved_table_content": 210,
+    "unassigned_financial_value": 61,
+    "ambiguous_continuation_ownership": 4,
+    "needs_ocr": 207,
+    "unsupported_currency": 15,
+    "unsupported_credit_card": 11,
+    "unsupported_multiple_accounts": 20,
+    "conflicting_statement_metadata": 20,
+    "printed_page_sequence_mismatch": 10,
+    "missing_account_number": 10
+  },
+  "evaluated_on": "2026-09-19",
+  "schema_version": 1,
+  "baseline_comparison": "Same aggregate routes as the prior 1021-case corpus; new public flowing-row rescue is outside that corpus.",
+  "incorrect_accepted_scope": "Only labelled fields. Private financial/narration/reference comparison is frozen-output regression agreement, not independent human gold.",
+  "fresh_holdout": false,
+  "holdout_note": "Historical split retained for regression reporting. Previously inspected cases are not a fresh blind evaluation.",
+  "ocr_calls": 0,
+  "provider_calls": 0,
+  "reconstruction": [
+    {
+      "id": "boundary-500-pages",
+      "previous_sha256": "fd570d69b857358669a6bb1ec5bc2d8521b1937f5c419de37b231f61cad0a847",
+      "sha256": "b36aaf10afe757c90e37ca2362a970418bea37651f10002b827b71db7b1780f2",
+      "reason": "Regenerated local boundary PDF; independently labelled generator retained"
+    },
+    {
+      "id": "boundary-10000-records",
+      "previous_sha256": "40be325b575dd129761ae4d96785ecc826de247f903da0b3ecadb3ae8a1db53b",
+      "sha256": "6b70e14189cd61a12b1ef60ca6722838333c498d1cff9de2cc4d6782c607cd9f",
+      "reason": "Regenerated local boundary PDF; independently labelled generator retained"
+    },
+    {
+      "id": "boundary-mixed",
+      "previous_sha256": "20290c3f24eddc51fe0634ad7803b56dfe1b5192ec92586b72925df6fabf0bad",
+      "sha256": "a629579494d5b08df53b2fb0a60a3113c01ca3a0323cb84ed43d220ac5ce0eff",
+      "reason": "Regenerated local boundary PDF; independently labelled generator retained"
+    }
+  ],
+  "corpus_manifest_sha256": "22334ce6be177338c2c3b441b9cd1bf283b13b32204b44f2ce8620872daf0f0f",
+  "corpus_snapshot_source_hashes": {
+    "AI/ChatModelMistral.py": "7b41b52aedd8b97630f16c54fbac0afc908236aebc5abdfc46d7422e7057c6f8",
+    "AI/pdf_text_settings.py": "70a9645a78f0cc27b5acf7b12a205b05257e8adbbe033bf86b6adb223e55be2f",
+    "AI/voucher_classifier.py": "383ae131d9e40b02dce5aa9e04841f7d55957099d42f5968f203fe706e7adb85",
+    "AI/ChatModeGeminiSummary.py": "2afc67c50621a735215aeccaa62a4b465b5d4d9f3943b0a1eef2c8ac34d02d8d",
+    "AI/pdf_transaction_highlight.py": "2ba26a7eaca272e6a4d5c7d0273ca5d917aa530ed1049b603c5262b08d57281e",
+    "AI/gemini_client.py": "e55af0456e484f59055cd05e371c06a447dc44581f2f207fc4322da1f81633cb",
+    "AI/prompts.py": "2fc291deec33cfa7a9039f4036ae8d54276b10f14198abf83125794db5d95a2a",
+    "AI/library_pdf_markdown.py": "0ca1ef57d42ca6b28b897df39983ab0990675e22587faa536bb2c888e5fdb7ba",
+    "AI/__init__.py": "b8bfc5c869696eb5f72d842f40af7ff2243f39a0c58553d7b5493f189dc4d717",
+    "AI/gemini_json_response.py": "b1aa31268096b2bbb9641e7a6f6e49b20a65468f27318001ebd5507f295d9b21",
+    "AI/openrouter.py": "b40f9b4e6f2e1ea70e2ba9a9fb7c7ebd040319717ac352de5c62e09590e024ce",
+    "AI/ChatModeGemini.py": "8a95af7cbe83bccbe9eecfd147ded911a31db7b3909e7f3c91118e8db7946f69",
+    "AI/statement_math_validator.py": "aab26f64262174fbd588b40f04a0c0763ac005ac3743755829a056ab3ac20fb2",
+    "accounting/bank_api.py": "b4d6b01b2f4362be665e32164606511c0ed406177f3d3d087edb4c514e361ffb",
+    "accounting/imports.py": "9108940b9e3f2a7cb2e39bb6cad9dcc1db423930b7dbea20d191295bb54d0a23",
+    "accounting/processing_errors.py": "5351cadb4d4a0a0615e916d1fd3170dbdd09db9ddf4a1f668a5d1c6755e11dca",
+    "accounting/statement_fields.py": "dc013b5f6fe71287ac14c923889132c31aa4765ed8ff49b39a66376a326ccb91",
+    "accounting/processing.py": "3e2c5289c2472624f2babaade0543ded93bb096d92c82c69632de2e48e272bf7",
+    "accounting/bank_review.py": "118a4b2514631b95aef814950e88f572feafe53ff817a900ffd06843c0f3818e",
+    "accounting/bank_posting.py": "3ddce31e64d88352cd027ab3d4ff81b850359a2d51d0875e6e830cd02d2d574e",
+    "accounting/local_statement.py": "12cf3b52da6d57ecea11cc15a93bd34e4ceda917be99605d48e341ea6709bad2",
+    "accounting/local_ocr.py": "b04ed290cf3ca3ac860424a8e26d97d926ca593d5bebfa07e104625d5b5c9957",
+    "accounting/extraction_diagnostics.py": "7ba045a60e04d67f7c78742abb040faae19a26f41a0652792f18a422835aea67",
+    "accounting/local_recovery.py": "9c92eceb0479f3846d61c1fa9d8d325f67a257a74cb2843dfee88a2fe7798547",
+    "accounting/storage.py": "2dd388919453d91d4160e04f06b12b5f90a316b556f9b3e4961a98c44092d199",
+    "accounting/bank_extraction.py": "11f5c9e5a0963e1f50c38a01711277662899c45ce9c20d54eb266906ede05e71",
+    "accounting/bank_schema.py": "9858104337ac73a85b08168633787f1047618f2da1e7406154fc9c02aa754ba3",
+    "accounting/entitlements.py": "4ffe5ae670c531022d76b01f420a18434b080b4027059ba39cc0fafd074d3ec5",
+    "accounting/__init__.py": "c7ed5452ce6b0a1dc34b9e30eb7b54d4c63b07bd049bf3bcdbb107bbc9e6a5a3",
+    "accounting/legacy_usage.py": "7c616fc1047c8aab9fa92ede08f439656975b1d3f90f9de662ee221bfaff35eb",
+    "accounting/statement_layout.py": "20d2ea6cef68b0c339962c3b802d5245c5526dac517b67ad261eeeff38a66e36",
+    "accounting/local_contract.py": "7b20d04ba0a7c896663466939684114b5e2fa41b4c57d0bc6282c7bbf9d8d3c6",
+    "accounting/statement_metadata.py": "9b0baf52eb92828ce8e5c743582a7c6ea819a61724c8d41e4134e9c1b7524f07"
+  },
+  "final_source_hashes": {
+    "AI/ChatModelMistral.py": "7b41b52aedd8b97630f16c54fbac0afc908236aebc5abdfc46d7422e7057c6f8",
+    "AI/pdf_text_settings.py": "70a9645a78f0cc27b5acf7b12a205b05257e8adbbe033bf86b6adb223e55be2f",
+    "AI/voucher_classifier.py": "383ae131d9e40b02dce5aa9e04841f7d55957099d42f5968f203fe706e7adb85",
+    "AI/ChatModeGeminiSummary.py": "2afc67c50621a735215aeccaa62a4b465b5d4d9f3943b0a1eef2c8ac34d02d8d",
+    "AI/pdf_transaction_highlight.py": "2ba26a7eaca272e6a4d5c7d0273ca5d917aa530ed1049b603c5262b08d57281e",
+    "AI/gemini_client.py": "e55af0456e484f59055cd05e371c06a447dc44581f2f207fc4322da1f81633cb",
+    "AI/prompts.py": "2fc291deec33cfa7a9039f4036ae8d54276b10f14198abf83125794db5d95a2a",
+    "AI/library_pdf_markdown.py": "0ca1ef57d42ca6b28b897df39983ab0990675e22587faa536bb2c888e5fdb7ba",
+    "AI/__init__.py": "b8bfc5c869696eb5f72d842f40af7ff2243f39a0c58553d7b5493f189dc4d717",
+    "AI/gemini_json_response.py": "b1aa31268096b2bbb9641e7a6f6e49b20a65468f27318001ebd5507f295d9b21",
+    "AI/openrouter.py": "b40f9b4e6f2e1ea70e2ba9a9fb7c7ebd040319717ac352de5c62e09590e024ce",
+    "AI/ChatModeGemini.py": "8a95af7cbe83bccbe9eecfd147ded911a31db7b3909e7f3c91118e8db7946f69",
+    "AI/statement_math_validator.py": "aab26f64262174fbd588b40f04a0c0763ac005ac3743755829a056ab3ac20fb2",
+    "accounting/bank_api.py": "b4d6b01b2f4362be665e32164606511c0ed406177f3d3d087edb4c514e361ffb",
+    "accounting/imports.py": "9108940b9e3f2a7cb2e39bb6cad9dcc1db423930b7dbea20d191295bb54d0a23",
+    "accounting/processing_errors.py": "5351cadb4d4a0a0615e916d1fd3170dbdd09db9ddf4a1f668a5d1c6755e11dca",
+    "accounting/statement_fields.py": "dfdfb0c950175835baa172f3b336ac284f898173be0e9b16acc02ce1859919f9",
+    "accounting/processing.py": "3e2c5289c2472624f2babaade0543ded93bb096d92c82c69632de2e48e272bf7",
+    "accounting/bank_review.py": "118a4b2514631b95aef814950e88f572feafe53ff817a900ffd06843c0f3818e",
+    "accounting/bank_posting.py": "3ddce31e64d88352cd027ab3d4ff81b850359a2d51d0875e6e830cd02d2d574e",
+    "accounting/local_statement.py": "12cf3b52da6d57ecea11cc15a93bd34e4ceda917be99605d48e341ea6709bad2",
+    "accounting/local_ocr.py": "b04ed290cf3ca3ac860424a8e26d97d926ca593d5bebfa07e104625d5b5c9957",
+    "accounting/extraction_diagnostics.py": "7ba045a60e04d67f7c78742abb040faae19a26f41a0652792f18a422835aea67",
+    "accounting/local_recovery.py": "9c92eceb0479f3846d61c1fa9d8d325f67a257a74cb2843dfee88a2fe7798547",
+    "accounting/storage.py": "2dd388919453d91d4160e04f06b12b5f90a316b556f9b3e4961a98c44092d199",
+    "accounting/bank_extraction.py": "11f5c9e5a0963e1f50c38a01711277662899c45ce9c20d54eb266906ede05e71",
+    "accounting/bank_schema.py": "9858104337ac73a85b08168633787f1047618f2da1e7406154fc9c02aa754ba3",
+    "accounting/entitlements.py": "4ffe5ae670c531022d76b01f420a18434b080b4027059ba39cc0fafd074d3ec5",
+    "accounting/__init__.py": "c7ed5452ce6b0a1dc34b9e30eb7b54d4c63b07bd049bf3bcdbb107bbc9e6a5a3",
+    "accounting/legacy_usage.py": "7c616fc1047c8aab9fa92ede08f439656975b1d3f90f9de662ee221bfaff35eb",
+    "accounting/statement_layout.py": "20d2ea6cef68b0c339962c3b802d5245c5526dac517b67ad261eeeff38a66e36",
+    "accounting/local_contract.py": "7b20d04ba0a7c896663466939684114b5e2fa41b4c57d0bc6282c7bbf9d8d3c6",
+    "accounting/statement_metadata.py": "9b0baf52eb92828ce8e5c743582a7c6ea819a61724c8d41e4134e9c1b7524f07"
+  },
+  "date_fix_audit": {
+    "changed": [
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pdfplumber",
+        "id": "ayonpal-astra-premier-checking-jan-2026"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pymupdf",
+        "id": "ayonpal-astra-premier-checking-jan-2026"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pdfplumber",
+        "id": "ayonpal-meridian-salary-account-feb-2026"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pymupdf",
+        "id": "ayonpal-meridian-salary-account-feb-2026"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pdfplumber",
+        "id": "ayonpal-northstar-business-current-mar-2026"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pymupdf",
+        "id": "ayonpal-northstar-business-current-mar-2026"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pdfplumber",
+        "id": "doc01"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pymupdf",
+        "id": "doc01"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pdfplumber",
+        "id": "doc04"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pymupdf",
+        "id": "doc04"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pdfplumber",
+        "id": "doc07"
+      },
+      {
+        "changed_fields": [
+          "summary.statement_end_date",
+          "summary.statement_start_date"
+        ],
+        "extractor": "pymupdf",
+        "id": "doc07"
+      }
+    ],
+    "comparisons_completed": 2041,
+    "comparisons_expected": 2042,
+    "extractor_names": [
+      "pdfplumber",
+      "pymupdf"
+    ],
+    "manifest_records": 1021,
+    "metadata_changed_count": 12,
+    "read_failures": [
+      {
+        "error_type": "ValueError",
+        "extractor": "pdfplumber",
+        "id": "bankstatemently-bsb-003"
+      }
+    ],
+    "read_failures_count": 1,
+    "schema_version": 1
+  },
+  "date_fix_rerun_ids": [
+    "ayonpal-astra-premier-checking-jan-2026",
+    "ayonpal-meridian-salary-account-feb-2026",
+    "ayonpal-northstar-business-current-mar-2026",
+    "bankstatemently-bsb-003",
+    "doc01",
+    "doc04",
+    "doc07"
+  ],
+  "date_fix_audit_note": "Compared old/new metadata for both native word readers on the full corpus after the real-month token fix. Fully reran all six changed documents plus the one reader error; routes and private financial rows are unchanged. The reader error belongs to an unsupported-currency rejection.",
+  "additional_public": {
+    "documents": 6,
+    "routes": {
+      "local": 2,
+      "ai": 1,
+      "reject": 3
+    },
+    "wrong_route_ids": [],
+    "incorrect_accepted_ids": [],
+    "accepted_unlabelled_ids": [],
+    "by_source": {
+      "dhrumil": {
+        "documents": 3,
+        "routes": {
+          "local": 2,
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "exeter": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "rasterlift": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "uws": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_family": {
+      "unknown": {
+        "documents": 6,
+        "routes": {
+          "local": 2,
+          "ai": 1,
+          "reject": 3
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_split": {
+      "exploratory": {
+        "documents": 6,
+        "routes": {
+          "local": 2,
+          "ai": 1,
+          "reject": 3
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "reasons": {
+      "needs_ocr": 1,
+      "unsupported_currency": 3
+    }
+  },
+  "public_flowing_rescue": {
+    "id": "dhrumil-b_lines",
+    "before_rows": 0,
+    "after_rows": 22,
+    "labelled_fields": [
+      "date",
+      "description",
+      "direction",
+      "amount",
+      "balance"
+    ],
+    "labelled_metadata": [
+      "bank_name",
+      "account_number",
+      "statement_start_date",
+      "statement_end_date",
+      "opening_balance",
+      "closing_balance"
+    ],
+    "unverified_fields": [
+      "reference_number"
+    ],
+    "paired_table_was_already_accepted": true
+  },
+  "new_generated_pdf_permutations": 24,
+  "private_regression": [
+    {
+      "id": "doc01",
+      "baseline_accepted": true,
+      "current_accepted": true,
+      "baseline_route": "local",
+      "current_route": "local",
+      "baseline_rows": 908,
+      "current_rows": 908,
+      "baseline_pages": 15,
+      "current_pages": 15,
+      "current_ocr_pages": 0,
+      "current_strategy": "existing",
+      "row_digest_equal": true,
+      "mismatch_count": 0,
+      "mismatch_by_field": {},
+      "mismatch_indices": []
+    },
+    {
+      "id": "doc02",
+      "baseline_accepted": true,
+      "current_accepted": true,
+      "baseline_route": "local",
+      "current_route": "local",
+      "baseline_rows": 12,
+      "current_rows": 12,
+      "baseline_pages": 2,
+      "current_pages": 2,
+      "current_ocr_pages": 0,
+      "current_strategy": "existing",
+      "row_digest_equal": true,
+      "mismatch_count": 0,
+      "mismatch_by_field": {},
+      "mismatch_indices": []
+    },
+    {
+      "id": "doc03",
+      "baseline_accepted": true,
+      "current_accepted": true,
+      "baseline_route": "local",
+      "current_route": "local",
+      "baseline_rows": 339,
+      "current_rows": 339,
+      "baseline_pages": 18,
+      "current_pages": 18,
+      "current_ocr_pages": 0,
+      "current_strategy": "existing",
+      "row_digest_equal": true,
+      "mismatch_count": 0,
+      "mismatch_by_field": {},
+      "mismatch_indices": []
+    },
+    {
+      "id": "doc04",
+      "baseline_accepted": true,
+      "current_accepted": true,
+      "baseline_route": "local",
+      "current_route": "local",
+      "baseline_rows": 134,
+      "current_rows": 134,
+      "baseline_pages": 8,
+      "current_pages": 8,
+      "current_ocr_pages": 0,
+      "current_strategy": "existing",
+      "row_digest_equal": true,
+      "mismatch_count": 0,
+      "mismatch_by_field": {},
+      "mismatch_indices": []
+    },
+    {
+      "id": "doc05",
+      "baseline_accepted": true,
+      "current_accepted": true,
+      "baseline_route": "local",
+      "current_route": "local",
+      "baseline_rows": 2226,
+      "current_rows": 2226,
+      "baseline_pages": 297,
+      "current_pages": 297,
+      "current_ocr_pages": 0,
+      "current_strategy": "existing",
+      "row_digest_equal": true,
+      "mismatch_count": 0,
+      "mismatch_by_field": {},
+      "mismatch_indices": []
+    },
+    {
+      "id": "doc07",
+      "baseline_accepted": true,
+      "current_accepted": true,
+      "baseline_route": "local",
+      "current_route": "local",
+      "baseline_rows": 128,
+      "current_rows": 128,
+      "baseline_pages": 15,
+      "current_pages": 15,
+      "current_ocr_pages": 0,
+      "current_strategy": "existing",
+      "row_digest_equal": true,
+      "mismatch_count": 0,
+      "mismatch_by_field": {},
+      "mismatch_indices": []
+    },
+    {
+      "id": "doc10",
+      "baseline_accepted": true,
+      "current_accepted": true,
+      "baseline_route": "local",
+      "current_route": "local",
+      "baseline_rows": 153,
+      "current_rows": 153,
+      "baseline_pages": 8,
+      "current_pages": 8,
+      "current_ocr_pages": 0,
+      "current_strategy": "existing",
+      "row_digest_equal": true,
+      "mismatch_count": 0,
+      "mismatch_by_field": {},
+      "mismatch_indices": []
+    },
+    {
+      "id": "newhdfc",
+      "baseline_accepted": true,
+      "current_accepted": true,
+      "baseline_route": "local",
+      "current_route": "local",
+      "baseline_rows": 767,
+      "current_rows": 767,
+      "baseline_pages": 88,
+      "current_pages": 88,
+      "current_ocr_pages": 0,
+      "current_strategy": "existing",
+      "row_digest_equal": true,
+      "mismatch_count": 0,
+      "mismatch_by_field": {},
+      "mismatch_indices": []
+    }
+  ],
+  "timings": {
+    "runs": [
+      {
+        "id": "doc02",
+        "revision": "baseline",
+        "repeat": 1,
+        "accepted": true,
+        "rows": 12,
+        "elapsed_ms": 630.2,
+        "rss_kb": 79744,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 0.527,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc02",
+        "revision": "final",
+        "repeat": 1,
+        "accepted": true,
+        "rows": 12,
+        "elapsed_ms": 635.68,
+        "rss_kb": 80348,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 0.5348,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc02",
+        "revision": "final",
+        "repeat": 2,
+        "accepted": true,
+        "rows": 12,
+        "elapsed_ms": 626.86,
+        "rss_kb": 80228,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 0.536,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc02",
+        "revision": "baseline",
+        "repeat": 2,
+        "accepted": true,
+        "rows": 12,
+        "elapsed_ms": 580.84,
+        "rss_kb": 79664,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 0.484,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc02",
+        "revision": "baseline",
+        "repeat": 3,
+        "accepted": true,
+        "rows": 12,
+        "elapsed_ms": 589.49,
+        "rss_kb": 79960,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 0.4867,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc02",
+        "revision": "final",
+        "repeat": 3,
+        "accepted": true,
+        "rows": 12,
+        "elapsed_ms": 625.1,
+        "rss_kb": 80272,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 0.5326,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc07",
+        "revision": "baseline",
+        "repeat": 1,
+        "accepted": true,
+        "rows": 128,
+        "elapsed_ms": 3265.11,
+        "rss_kb": 82728,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 3.1746,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc07",
+        "revision": "final",
+        "repeat": 1,
+        "accepted": true,
+        "rows": 128,
+        "elapsed_ms": 3385.27,
+        "rss_kb": 82976,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 3.2932,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc07",
+        "revision": "final",
+        "repeat": 2,
+        "accepted": true,
+        "rows": 128,
+        "elapsed_ms": 3424.92,
+        "rss_kb": 82780,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 3.3347,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc07",
+        "revision": "baseline",
+        "repeat": 2,
+        "accepted": true,
+        "rows": 128,
+        "elapsed_ms": 3299.17,
+        "rss_kb": 82784,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 3.2106,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc07",
+        "revision": "baseline",
+        "repeat": 3,
+        "accepted": true,
+        "rows": 128,
+        "elapsed_ms": 3282.69,
+        "rss_kb": 83096,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 3.1893,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "doc07",
+        "revision": "final",
+        "repeat": 3,
+        "accepted": true,
+        "rows": 128,
+        "elapsed_ms": 3373.53,
+        "rss_kb": 82944,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 3.285,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boundary-500-pages",
+        "revision": "baseline",
+        "repeat": 1,
+        "accepted": true,
+        "rows": 500,
+        "elapsed_ms": 7783.15,
+        "rss_kb": 103748,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 7.6798,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boundary-500-pages",
+        "revision": "final",
+        "repeat": 1,
+        "accepted": true,
+        "rows": 500,
+        "elapsed_ms": 7793.77,
+        "rss_kb": 101596,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 7.6919,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boundary-500-pages",
+        "revision": "final",
+        "repeat": 2,
+        "accepted": true,
+        "rows": 500,
+        "elapsed_ms": 7798.05,
+        "rss_kb": 101996,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 7.6992,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boundary-500-pages",
+        "revision": "baseline",
+        "repeat": 2,
+        "accepted": true,
+        "rows": 500,
+        "elapsed_ms": 7817.9,
+        "rss_kb": 103724,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 7.723,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boundary-500-pages",
+        "revision": "baseline",
+        "repeat": 3,
+        "accepted": true,
+        "rows": 500,
+        "elapsed_ms": 7846.99,
+        "rss_kb": 103344,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 7.7498,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boundary-500-pages",
+        "revision": "final",
+        "repeat": 3,
+        "accepted": true,
+        "rows": 500,
+        "elapsed_ms": 7808.77,
+        "rss_kb": 101672,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 7.71,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dhrumil-lines",
+        "revision": "baseline",
+        "repeat": 1,
+        "accepted": false,
+        "rows": 0,
+        "elapsed_ms": 1318.78,
+        "rss_kb": 78204,
+        "reasons": [
+          "no_transactions",
+          "printed_summary_mismatch",
+          "unrecognized_page"
+        ],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "rejected",
+            "elapsed_seconds": 0.3602,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "text-tables",
+            "status": "rejected",
+            "elapsed_seconds": 0.363,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "rejected",
+            "elapsed_seconds": 0.308,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "rejected",
+            "elapsed_seconds": 0.1984,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dhrumil-lines",
+        "revision": "final",
+        "repeat": 1,
+        "accepted": true,
+        "rows": 22,
+        "elapsed_ms": 520.3,
+        "rss_kb": 78560,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 0.4289,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dhrumil-lines",
+        "revision": "final",
+        "repeat": 2,
+        "accepted": true,
+        "rows": 22,
+        "elapsed_ms": 519.44,
+        "rss_kb": 78436,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 0.4205,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dhrumil-lines",
+        "revision": "baseline",
+        "repeat": 2,
+        "accepted": false,
+        "rows": 0,
+        "elapsed_ms": 1297.89,
+        "rss_kb": 78236,
+        "reasons": [
+          "no_transactions",
+          "printed_summary_mismatch",
+          "unrecognized_page"
+        ],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "rejected",
+            "elapsed_seconds": 0.3566,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "text-tables",
+            "status": "rejected",
+            "elapsed_seconds": 0.3535,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "rejected",
+            "elapsed_seconds": 0.3003,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "rejected",
+            "elapsed_seconds": 0.1946,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dhrumil-lines",
+        "revision": "baseline",
+        "repeat": 3,
+        "accepted": false,
+        "rows": 0,
+        "elapsed_ms": 1330.87,
+        "rss_kb": 78240,
+        "reasons": [
+          "no_transactions",
+          "printed_summary_mismatch",
+          "unrecognized_page"
+        ],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "rejected",
+            "elapsed_seconds": 0.3722,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "text-tables",
+            "status": "rejected",
+            "elapsed_seconds": 0.3627,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "rejected",
+            "elapsed_seconds": 0.3175,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "rejected",
+            "elapsed_seconds": 0.1904,
+            "reasons": [
+              "no_transactions",
+              "printed_summary_mismatch",
+              "unrecognized_page"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dhrumil-lines",
+        "revision": "final",
+        "repeat": 3,
+        "accepted": true,
+        "rows": 22,
+        "elapsed_ms": 520.12,
+        "rss_kb": 78352,
+        "reasons": [],
+        "attempts": [
+          {
+            "strategy": "existing",
+            "status": "accepted",
+            "elapsed_seconds": 0.4248,
+            "reasons": []
+          },
+          {
+            "strategy": "text-tables",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "header-geometry",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          },
+          {
+            "strategy": "pymupdf",
+            "status": "skipped",
+            "elapsed_seconds": 0,
+            "reasons": [
+              "earlier_terminal_result"
+            ]
+          }
+        ]
+      }
+    ],
+    "summary": [
+      {
+        "id": "doc02",
+        "baseline": {
+          "elapsed_ms_median": 589.49,
+          "rss_kb_median": 79744,
+          "accepted": [
+            true,
+            true,
+            true
+          ],
+          "rows": [
+            12,
+            12,
+            12
+          ]
+        },
+        "final": {
+          "elapsed_ms_median": 626.86,
+          "rss_kb_median": 80272,
+          "accepted": [
+            true,
+            true,
+            true
+          ],
+          "rows": [
+            12,
+            12,
+            12
+          ]
+        },
+        "time_change_percent": 6.34
+      },
+      {
+        "id": "doc07",
+        "baseline": {
+          "elapsed_ms_median": 3282.69,
+          "rss_kb_median": 82784,
+          "accepted": [
+            true,
+            true,
+            true
+          ],
+          "rows": [
+            128,
+            128,
+            128
+          ]
+        },
+        "final": {
+          "elapsed_ms_median": 3385.27,
+          "rss_kb_median": 82944,
+          "accepted": [
+            true,
+            true,
+            true
+          ],
+          "rows": [
+            128,
+            128,
+            128
+          ]
+        },
+        "time_change_percent": 3.12
+      },
+      {
+        "id": "boundary-500-pages",
+        "baseline": {
+          "elapsed_ms_median": 7817.9,
+          "rss_kb_median": 103724,
+          "accepted": [
+            true,
+            true,
+            true
+          ],
+          "rows": [
+            500,
+            500,
+            500
+          ]
+        },
+        "final": {
+          "elapsed_ms_median": 7798.05,
+          "rss_kb_median": 101672,
+          "accepted": [
+            true,
+            true,
+            true
+          ],
+          "rows": [
+            500,
+            500,
+            500
+          ]
+        },
+        "time_change_percent": -0.25
+      },
+      {
+        "id": "dhrumil-lines",
+        "baseline": {
+          "elapsed_ms_median": 1318.78,
+          "rss_kb_median": 78236,
+          "accepted": [
+            false,
+            false,
+            false
+          ],
+          "rows": [
+            0,
+            0,
+            0
+          ]
+        },
+        "final": {
+          "elapsed_ms_median": 520.12,
+          "rss_kb_median": 78436,
+          "accepted": [
+            true,
+            true,
+            true
+          ],
+          "rows": [
+            22,
+            22,
+            22
+          ]
+        },
+        "time_change_percent": -60.56
+      }
+    ]
+  },
+  "boundary_10000_timings": {
+    "runs": [
+      {
+        "revision": "baseline",
+        "repeat": 1,
+        "accepted": true,
+        "rows": 10000,
+        "pages": 500,
+        "elapsed_ms": 45687.92,
+        "rss_kb": 233872,
+        "reasons": []
+      },
+      {
+        "revision": "verified",
+        "repeat": 1,
+        "accepted": true,
+        "rows": 10000,
+        "pages": 500,
+        "elapsed_ms": 46596.04,
+        "rss_kb": 233604,
+        "reasons": []
+      },
+      {
+        "revision": "verified",
+        "repeat": 2,
+        "accepted": true,
+        "rows": 10000,
+        "pages": 500,
+        "elapsed_ms": 46558.47,
+        "rss_kb": 233888,
+        "reasons": []
+      },
+      {
+        "revision": "baseline",
+        "repeat": 2,
+        "accepted": true,
+        "rows": 10000,
+        "pages": 500,
+        "elapsed_ms": 46518.65,
+        "rss_kb": 207704,
+        "reasons": []
+      },
+      {
+        "revision": "baseline",
+        "repeat": 3,
+        "accepted": true,
+        "rows": 10000,
+        "pages": 500,
+        "elapsed_ms": 45526.74,
+        "rss_kb": 231252,
+        "reasons": []
+      },
+      {
+        "revision": "verified",
+        "repeat": 3,
+        "accepted": true,
+        "rows": 10000,
+        "pages": 500,
+        "elapsed_ms": 46558.18,
+        "rss_kb": 231872,
+        "reasons": []
+      }
+    ],
+    "summary": {
+      "baseline": {
+        "elapsed_ms_median": 45687.92,
+        "rss_kb_median": 231252
+      },
+      "verified": {
+        "elapsed_ms_median": 46558.47,
+        "rss_kb_median": 233604
+      },
+      "time_change_percent": 1.91
+    }
+  },
+  "timing_conditions": "Alternating baseline/final local-only subprocesses on this machine, diagnostics disabled. Not production throughput.",
+  "checks": {
+    "ruff": "passed",
+    "backend_pytest": {
+      "passed": 666,
+      "seconds": 134.06,
+      "database": "disposable PostgreSQL 17"
+    },
+    "frontend_lint": "passed",
+    "frontend_test_files": 10,
+    "frontend_build": "passed",
+    "startup_js_kb": 420.39,
+    "startup_js_gzip_kb": 139.31
+  },
+  "remaining_limitations": [
+    "Three AyonPal fixtures fall back for uncertain raster body content; Astra final-row geometry is unverified.",
+    "All 200 Agami digital sources have independently observed printed balance inconsistencies.",
+    "Two pre-existing hash-audited floral artwork exceptions remain; arbitrary raster decoration is not proven safe.",
+    "No claim of 99 percent real-bank coverage; generated variations and repeated layouts are not independent banks."
+  ]
+}

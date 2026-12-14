@@ -81,7 +81,10 @@ def test_edited_financial_sequence_cannot_reuse_reversal_proof(reversal_statemen
     result = revalidate_transactions(current, printed, original, previous)
     assert result['report']['status'] == 'FAILED'
     assert result['report']['checks']['source_reversals']['ok'] is False
-    assert all(row['Math_Mismatch_Flag'] == 1 for row in result['transactions'])
+    from AI.statement_math_validator import validate_and_autocorrect
+    math_only = validate_and_autocorrect(current, printed)
+    assert [row['Math_Mismatch_Flag'] for row in result['transactions']] == [
+        row['Math_Mismatch_Flag'] for row in math_only['transactions']]
     assert 'normalized_summary' not in result['report']
 
 
@@ -131,7 +134,7 @@ async def test_review_endpoint_preserves_reversal_proof_and_signed_summary(monke
     ownership = AsyncMock(return_value=stmt)
     monkeypatch.setattr(main.database, 'get_statement_by_id_for_firm', ownership)
     monkeypatch.setattr(main.database, 'get_transactions', AsyncMock(return_value=rows))
-    save = AsyncMock(return_value={'revisions': {1: 2, 2: 2}})
+    save = AsyncMock(return_value={'revisions': {1: 2, 2: 2}, 'review_revision':2})
     monkeypatch.setattr(main.database, 'apply_statement_revalidation', save)
     response = await main.revalidate_statement(9, main.StatementRevalidateRequest())
     payload = json.loads(response.body)
@@ -175,3 +178,30 @@ async def test_saved_legacy_report_recheck_updates_printed_totals_without_changi
     assert [(row['amount'], row['balance'], row['direction']) for row in after] == [
         (row['amount'], row['balance'], row['direction']) for row in before]
     assert after[0]['ledger'] == 'Supplier'
+
+
+def test_one_swapped_row_does_not_mark_all_rows_in_a_reversal_statement():
+    original = []
+    balance = Decimal('10000')
+    for index in range(767):
+        direction = 'Deposit' if index == 473 else 'Withdrawal'
+        balance += 1 if direction == 'Deposit' else -1
+        row = {'Date': '05/09/2026', 'Amount': '1.00', 'Balance': str(balance), 'Type': direction, 'pdf_page': 1}
+        if index == 473:
+            row['source_reversal'] = {'column': 'debit', 'text': '-1.00', 'amount': '-1.00'}
+        original.append(row)
+    printed = {'opening_balance': '10000', 'closing_balance': str(balance), 'total_debits': '765', 'total_credits': '0'}
+    previous = {'extraction': {'method': 'local', 'summary_evidence': {
+        'normalization': 'signed_column_reversals', 'printed_summary': printed}}}
+    current = deepcopy(original)
+    current[701]['Type'] = 'Deposit'
+    result = revalidate_transactions(current, printed, original, previous)
+    assert result['report']['status'] == 'FAILED'
+    assert result['report']['checks']['source_reversals']['ok'] is False
+    assert [i+1 for i, row in enumerate(result['transactions']) if row['Math_Mismatch_Flag']] == [702]
+    assert [issue['index']+1 for issue in result['report']['unresolved_rows']] == [702]
+    current[701]['Type'] = 'Withdrawal'
+    restored = revalidate_transactions(current, printed, original, result['report'])
+    assert restored['report']['status'] == 'RECONCILED'
+    assert restored['report']['checks']['source_reversals']['ok'] is True
+    assert not any(row['Math_Mismatch_Flag'] for row in restored['transactions'])

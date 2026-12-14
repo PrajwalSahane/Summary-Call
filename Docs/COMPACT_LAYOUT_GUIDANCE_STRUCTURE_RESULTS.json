@@ -1,0 +1,171 @@
+{
+  "prompt_version": "compact-structure-v9",
+  "live_verification": {
+    "mode": "live_guidance_stage",
+    "documents": 225,
+    "valid_documents": 130,
+    "exact_on_labelled_fields": 124,
+    "labelled_exact_rate": 0.9538461538461539,
+    "fully_labelled_exact_documents": 0,
+    "negative_documents": 95,
+    "correct_negative_routes": 88,
+    "incorrect_accepted_ids": [
+      "fresh-interpretation-1-07",
+      "fresh-interpretation-4-07",
+      "fresh-interpretation-5-07",
+      "interpretation-1-07",
+      "interpretation-4-07",
+      "interpretation-5-07"
+    ],
+    "median_assisted_document_seconds": 3.187797398499697,
+    "guidance_requests": 205,
+    "guidance_tokens": null,
+    "full_document_fallback_executed": false,
+    "release_ready": false,
+    "note": "Exact on labelled fields matches the earlier trial metric; absent labels remain unverified. Fallback is a routing decision, not successful extraction.",
+    "complete_run": true,
+    "model": "google/gemma-4-31b-it",
+    "measured_cost_usd": "0.35054050",
+    "charged_or_reserved_usd": "1.14618850"
+  },
+  "groups": {
+    "prior_180": {
+      "documents": 180,
+      "valid_documents": 105,
+      "exact_on_available_labels": 99,
+      "native_exact_on_available_labels": 0,
+      "valid_exact_percent": 94.28571428571429
+    },
+    "fresh_same_family_44": {
+      "documents": 44,
+      "valid_documents": 24,
+      "exact_on_available_labels": 24,
+      "native_exact_on_available_labels": 0,
+      "valid_exact_percent": 100.0
+    },
+    "merged_heading": {
+      "documents": 1,
+      "valid_documents": 1,
+      "exact_on_available_labels": 1,
+      "native_exact_on_available_labels": 0,
+      "valid_exact_percent": 100.0
+    },
+    "matched_prior_v4_39": {
+      "before": {
+        "documents": 39,
+        "valid_documents": 20,
+        "exact_on_available_labels": 12,
+        "native_exact_on_available_labels": 0,
+        "valid_exact_percent": 60.0
+      },
+      "after": {
+        "documents": 39,
+        "valid_documents": 20,
+        "exact_on_available_labels": 17,
+        "native_exact_on_available_labels": 0,
+        "valid_exact_percent": 85.0
+      }
+    }
+  },
+  "checks": {
+    "max_guidance_requests_per_pdf": 1,
+    "known_guidance_tokens": 451274,
+    "missing_usage_documents": 3,
+    "code_hashes_match_frozen_run": true,
+    "native_preserved": {
+      "documents": 492,
+      "exact": 492,
+      "differences": []
+    },
+    "backend_passed": 915,
+    "final_structural_tests_passed": 50,
+    "ruff": "passed",
+    "frontend_lint": "passed",
+    "frontend_tests_passed": 42,
+    "frontend_build": "passed",
+    "diff_check": "passed"
+  },
+  "valid_failures": [
+    {
+      "id": "ayonpal-astra-premier-checking-jan-2026",
+      "route": "ai",
+      "reasons": [
+        "needs_ocr"
+      ],
+      "metadata_mismatches": {
+        "bank_name": 1,
+        "account_number": 1,
+        "transaction_count": 1
+      },
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "id": "ayonpal-meridian-salary-account-feb-2026",
+      "route": "ai",
+      "reasons": [
+        "needs_ocr"
+      ],
+      "metadata_mismatches": {
+        "bank_name": 1,
+        "account_number": 1,
+        "transaction_count": 1
+      },
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "id": "ayonpal-northstar-business-current-mar-2026",
+      "route": "ai",
+      "reasons": [
+        "needs_ocr"
+      ],
+      "metadata_mismatches": {
+        "bank_name": 1,
+        "account_number": 1,
+        "transaction_count": 1
+      },
+      "error_type": null,
+      "http_status": null
+    },
+    {
+      "id": "slm-drcr-03",
+      "route": null,
+      "reasons": null,
+      "metadata_mismatches": null,
+      "error_type": "OpenRouterError",
+      "http_status": 429
+    },
+    {
+      "id": "slm-signed-02",
+      "route": null,
+      "reasons": null,
+      "metadata_mismatches": null,
+      "error_type": "OpenRouterError",
+      "http_status": 429
+    },
+    {
+      "id": "slm-signed-03",
+      "route": null,
+      "reasons": null,
+      "metadata_mismatches": null,
+      "error_type": "OpenRouterError",
+      "http_status": 429
+    }
+  ],
+  "budget": {
+    "aggregate_cap_usd": "5",
+    "all_runs_measured_cost_usd": "0.89876961",
+    "all_runs_charged_or_reserved_usd": "3.55092961",
+    "unknown_request_reservations_usd": "2.65216000"
+  },
+  "limits": {
+    "independent_verified_release_documents": 0,
+    "required_independent_documents": 20,
+    "required_independent_families": 5,
+    "paired_full_pipeline_savings_measured": false,
+    "corpus": "Synthetic regression PDFs; new variants use existing layout families. Six duplicates excluded.",
+    "negative_source_omission_cases": "Unexpected acceptance of zero-net rows removed before PDF rendering is retained in raw results; absent independent totals/counts, the source does not expose that upstream omission.",
+    "release_ready": false
+  }
+}

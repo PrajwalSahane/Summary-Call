@@ -9,6 +9,7 @@ Configure either:
 asyncpg's DSN parser splits on the first ``@``, so passwords starting with ``@`` break
 host resolution unless we pass explicit connection kwargs (handled below).
 """
+from accounting import auth_work
 import asyncio
 import hashlib
 import ipaddress
@@ -107,6 +108,18 @@ async def init_db():
     from Database.access import initialize as initialize_access
     await initialize_review(pool)
     await initialize_access(pool)
+    from accounting.repair_schema import initialize as initialize_repairs
+    await initialize_repairs(pool)
+    from accounting.repair_schema import initialize_runtime
+    await initialize_runtime(pool)
+    from accounting.repair_schema import initialize_evidence
+    await initialize_evidence(pool)
+    from accounting.usage_sql import initialize as initialize_usage
+    await initialize_usage(pool)
+    from accounting.repair_schema import initialize_recovery
+    await initialize_recovery(pool)
+    from accounting.repair_schema import initialize_recovery_sessions
+    await initialize_recovery_sessions(pool)
 
 
 # ── CRUD helpers ──────────────────────────────────────────────────────────────
@@ -134,26 +147,6 @@ def rows_to_list(rows):
 
 
 # Firms
-async def create_firm(name: str) -> dict:
-    import random
-    import string
-
-    invite_code = "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
-    pool = await _get_pool()
-    for _ in range(10):
-        try:
-            async with pool.acquire() as conn:
-                row = await conn.fetchrow(
-                    "INSERT INTO firms(name, invite_code) VALUES ($1, $2) RETURNING id, invite_code, name",
-                    name,
-                    invite_code,
-                )
-            return {"id": row["id"], "invite_code": row["invite_code"], "name": row["name"]}
-        except UniqueViolationError:
-            invite_code = "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
-    return {"error": "Could not generate unique invite code"}
-
-
 async def get_firm_by_invite_code(code: str):
     pool = await _get_pool()
     async with pool.acquire() as conn:
@@ -191,7 +184,7 @@ async def get_firm(firm_id: int):
 async def company_firm_id(company_id: int) -> Optional[int]:
     pool = await _get_pool()
     async with pool.acquire() as conn:
-        val = await conn.fetchval("SELECT firm_id FROM companies WHERE id = $1", company_id)
+        val = await conn.fetchval("SELECT firm_id FROM companies WHERE id = $1 AND deleted_at IS NULL", company_id)
         return int(val) if val is not None else None
 
 
@@ -201,7 +194,7 @@ async def statement_firm_id(stmt_id: int) -> Optional[int]:
         val = await conn.fetchval(
             """SELECT c.firm_id FROM statements s
                JOIN companies c ON c.id = s.company_id
-               WHERE s.id = $1""",
+               WHERE s.id = $1 AND s.deleted_at IS NULL AND c.deleted_at IS NULL""",
             stmt_id,
         )
         return int(val) if val is not None else None
@@ -212,8 +205,8 @@ async def transaction_firm_id(tx_id: int) -> Optional[int]:
     async with pool.acquire() as conn:
         val = await conn.fetchval(
             """SELECT COALESCE(t.firm_id, c.firm_id) FROM transactions t
-               LEFT JOIN companies c ON c.id = t.company_id
-               WHERE t.id = $1""",
+               JOIN companies c ON c.id = t.company_id JOIN statements s ON s.id=t.statement_id
+               WHERE t.id = $1 AND s.deleted_at IS NULL AND c.deleted_at IS NULL""",
             tx_id,
         )
         return int(val) if val is not None else None
@@ -229,27 +222,51 @@ async def create_user(
     role,
     firm_id=None,
     google_sub=None,
+    new_firm_name=None,
+    email_verified=False,
 ):
+    import secrets
+    import string
+    if new_firm_name and firm_id is not None:
+        raise ValueError('Choose one firm registration mode')
+    new_firm = None
     pool = await _get_pool()
     # Google-only accounts register with an empty password and can never match a
     # login attempt; email/password accounts are stored as Argon2id hashes.
-    stored_password = security.hash_password(password) if (password or "").strip() else ""
+    email = email.strip().lower()
+    if password and not password.strip():
+        return {'error': 'Password cannot consist only of whitespace'}
+    stored_password = await auth_work.run(security.hash_password, password) if password else ""
     try:
-        async with pool.acquire() as conn:
+        async with entitlements.connection(pool) as conn:
             async with conn.transaction():
+                if firm_id is not None:
+                    await entitlements.lock(conn,firm_id)
+                await conn.execute('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', 'identity:' + email)
+                if await conn.fetchval('SELECT 1 FROM users WHERE lower(btrim(email))=$1', email):
+                    return {'error': 'Email already registered'}
+                if new_firm_name:
+                    for _ in range(10):
+                        code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
+                        new_firm = await conn.fetchrow(
+                            'INSERT INTO firms(name,invite_code) VALUES($1,$2) ON CONFLICT(invite_code) DO NOTHING RETURNING id,name,invite_code',
+                            new_firm_name, code)
+                        if new_firm:
+                            break
+                    if not new_firm:
+                        raise ValueError('Could not generate unique invite code')
+                    firm_id = new_firm['id']
+                    role = 'admin'
                 if firm_id is not None:
                     # The firm lock also serializes team changes: two invitations
                     # cannot both consume the same final available seat.
                     firm = await conn.fetchval('SELECT id FROM firms WHERE id=$1 FOR UPDATE', firm_id)
                     if firm is None:
-                        return {"error": "Firm not found"}
-                    try:
-                        await entitlements.seat_available(conn, firm_id)
-                    except ValueError as exc:
-                        return {"error": str(exc)}
+                        raise ValueError("Firm not found")
+                    await entitlements.seat_available(conn, firm_id)
                 await conn.execute(
-                    """INSERT INTO users(first_name,last_name,email,mobile,password,role,firm_id,google_sub)
-                       VALUES($1,$2,$3,$4,$5,$6,$7,$8)""",
+                    """INSERT INTO users(first_name,last_name,email,mobile,password,role,firm_id,google_sub,email_verified_at)
+                       VALUES($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $9 THEN NOW() END)""",
                     first_name,
                     last_name,
                     email,
@@ -258,10 +275,13 @@ async def create_user(
                     role,
                     firm_id,
                     google_sub,
+                    bool(email_verified),
                 )
-        return {"ok": True}
+        return {"ok": True, **({"firm": dict(new_firm)} if new_firm else {})}
     except UniqueViolationError:
         return {"error": "Email already registered"}
+    except ValueError as exc:
+        return {"error": str(exc)}
 
 
 async def get_user_by_email(email, password):
@@ -269,12 +289,12 @@ async def get_user_by_email(email, password):
     pool = await _get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            "SELECT * FROM users WHERE LOWER(email) = LOWER($1)", (email or "").strip()
+            "SELECT * FROM users WHERE lower(btrim(email)) = lower(btrim($1)) AND NOT identity_conflict AND deleted_at IS NULL", (email or "").strip()
         )
         if not row:
             return None
         d = row_to_dict(row)
-        ok, upgraded = security.verify_password(d.get("password"), password or "")
+        ok, upgraded = await auth_work.run(security.verify_password, d.get("password"), password or "")
         if not ok:
             return None
         if upgraded:
@@ -296,26 +316,10 @@ async def get_user_by_google_sub(google_sub: str):
 async def get_user_by_email_only(email: str):
     pool = await _get_pool()
     async with pool.acquire() as conn:
-        row = await conn.fetchrow("SELECT * FROM users WHERE LOWER(email) = LOWER($1)", email.strip())
+        row = await conn.fetchrow("SELECT * FROM users WHERE lower(btrim(email)) = lower(btrim($1)) AND NOT identity_conflict AND deleted_at IS NULL", email.strip())
         return row_to_dict(row) if row else None
 
 
-async def link_google_sub(user_id: int, google_sub: str) -> dict:
-    pool = await _get_pool()
-    try:
-        async with pool.acquire() as conn:
-            linked = await conn.fetchval(
-                """UPDATE users SET google_sub = $1
-                   WHERE id = $2 AND is_active=1 AND (google_sub IS NULL OR google_sub = '' OR google_sub = $1)
-                   RETURNING id""",
-                google_sub,
-                user_id,
-            )
-        if linked is None:
-            return {"error": "This account cannot be linked to the requested Google account"}
-        return {"ok": True}
-    except UniqueViolationError:
-        return {"error": "This Google account is already linked to another user"}
 
 
 async def list_users(firm_id: int = None):
@@ -362,6 +366,8 @@ async def update_user_access(user_id: int, *, role=None, is_active=None):
     async with pool.acquire() as conn:
         async with conn.transaction():
             user = await _lock_firm_member(conn, user_id)
+            if user['deleted_at'] is not None:
+                raise ValueError('Deleted membership cannot be reactivated; use verified account recovery')
             next_role = role if role is not None else user['role']
             next_active = is_active if is_active is not None else user['is_active']
             if next_active == 1 and user['is_active'] != 1:
@@ -378,7 +384,7 @@ async def delete_user(user_id: int):
         async with conn.transaction():
             user = await _lock_firm_member(conn, user_id)
             await _require_another_admin(conn, user)
-            await conn.execute("DELETE FROM users WHERE id = $1", user_id)
+            await conn.execute("UPDATE users SET is_active=0,deleted_at=NOW(),session_version=session_version+1 WHERE id=$1", user_id)
     return {"ok": True}
 
 
@@ -392,11 +398,11 @@ async def update_user_profile(user_id: int, first_name=None, last_name=None, pas
             if not row or row['is_active'] != 1:
                 raise ValueError('Account is unavailable')
             if password is not None:
-                if not 12 <= len(password) <= 128:
+                if not 12 <= len(password) <= 128 or not password.strip():
                     raise ValueError('Use a password between 12 and 128 characters')
-                if not current_password or not security.verify_password(row['password'], current_password)[0]:
+                if not current_password or not (await auth_work.run(security.verify_password, row['password'], current_password))[0]:
                     raise ValueError('Current password is incorrect; Google-only accounts must use Google sign-in')
-                await conn.execute("UPDATE users SET password=$1, session_version=session_version+1 WHERE id=$2", security.hash_password(password), user_id)
+                await conn.execute("UPDATE users SET password=$1, session_version=session_version+1 WHERE id=$2", await auth_work.run(security.hash_password, password), user_id)
             if first_name is not None:
                 await conn.execute("UPDATE users SET first_name=$1 WHERE id=$2", first_name.strip(), user_id)
             if last_name is not None:
@@ -424,7 +430,7 @@ async def list_companies(firm_id=None):
         return []
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            "SELECT * FROM companies WHERE firm_id = $1 ORDER BY name", firm_id
+            "SELECT * FROM companies WHERE firm_id = $1 AND deleted_at IS NULL ORDER BY name", firm_id
         )
         return rows_to_list(rows)
 
@@ -565,7 +571,7 @@ async def delete_company(company_id):
                     continue
                 if await conn.fetchval(f'SELECT EXISTS(SELECT 1 FROM {table} WHERE company_id=$1)', company_id):
                     raise ValueError('This company has accounting records and cannot be deleted. Only unused companies can be removed.')
-            await conn.execute("DELETE FROM companies WHERE id = $1", company_id)
+            await conn.execute("UPDATE companies SET deleted_at=NOW() WHERE id=$1", company_id)
     return {"ok": True}
 
 
@@ -584,7 +590,7 @@ _STATEMENT_SELECT_DETAIL_SQL = (
     "s.id, s.company_id, s.bank_name, s.account_no, s.from_date, s.to_date, s.file_name, "
     "s.status, s.total, s.pending, s.saved, s.synced, "
     "s.ocr_page_count, s.genai_prompt_tokens, s.genai_output_tokens, s.genai_thinking_tokens, "
-    "s.validation_status, s.validation_report_json, "
+    "s.validation_status, s.validation_report_json, s.review_revision, s.data_revision, "
     "s.extracted_total_debits, s.extracted_total_credits, s.extracted_closing_balance, "
     "s.computed_total_debits, s.computed_total_credits, s.computed_closing_balance, "
     "s.job_progress, s.job_stage, s.created_at, s.completed_at, s.dedup_hash, s.duplicate_of"
@@ -748,7 +754,7 @@ async def list_statements(
         except (TypeError, ValueError):
             pass
     base = f"""FROM statements s JOIN companies c ON s.company_id = c.id
-               WHERE {where_sql}"""
+               WHERE {where_sql} AND s.deleted_at IS NULL AND c.deleted_at IS NULL"""
 
     pool = await _get_pool()
     async with pool.acquire() as conn:
@@ -825,14 +831,15 @@ def _transaction_insert_tuple(stmt_id: int, company_id: int, firm_id, tx: dict, 
         math_mismatch_flag,
         pdf_page,
         line_sort,
+        json.dumps({k:tx[k] for k in ('source_id','source_rects','source_blank_fields','source_order','source_reversal','source_sheet','source_row') if k in tx}, default=str),
     )
 
 
 _INSERT_TX_SQL = """INSERT INTO transactions(
        statement_id, company_id, firm_id, tx_date, narration, cheque_no,
        tx_type, direction, amount, balance, ledger, clean_entity,
-       math_corrected, original_amount, math_mismatch_flag, pdf_page, line_sort)
-   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)"""
+       math_corrected, original_amount, math_mismatch_flag, pdf_page, line_sort, source_evidence)
+   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18::jsonb)"""
 
 
 async def _renormalize_line_sort_stmt(conn, stmt_id: int) -> None:
@@ -854,7 +861,7 @@ async def _renormalize_line_sort_stmt(conn, stmt_id: int) -> None:
 async def _insert_transactions_for_statement(conn, stmt_id: int, company_id: int, transactions: list) -> None:
     if not transactions:
         return
-    firm_row = await conn.fetchrow("SELECT firm_id FROM companies WHERE id = $1", company_id)
+    firm_row = await conn.fetchrow("SELECT firm_id FROM companies WHERE id = $1 AND deleted_at IS NULL", company_id)
     firm_id = firm_row["firm_id"] if firm_row else None
     statement = await conn.fetchrow('SELECT * FROM statements WHERE id=$1', stmt_id)
     rows = [
@@ -864,6 +871,12 @@ async def _insert_transactions_for_statement(conn, stmt_id: int, company_id: int
     canonical = [dict(zip(('tx_date','narration','cheque_no','tx_type','direction','amount','balance'), row[3:10])) for row in rows]
     await entitlements.consume(conn, firm_id, entitlements.bank_row_keys(company_id, statement['bank_name'], statement['account_no'], canonical))
     await conn.executemany(_INSERT_TX_SQL, rows)
+    from accounting.extraction_review import object_value, refresh
+    report = object_value(statement['validation_report_json'])
+    if report.get('review'):
+        saved = [dict(r) for r in await conn.fetch('SELECT id,source_evidence FROM transactions WHERE statement_id=$1',stmt_id)]
+        refresh(report,saved)
+        await conn.execute('UPDATE statements SET validation_report_json=$2 WHERE id=$1',stmt_id,json.dumps(report,default=str))
 
 
 def _validation_extracted_computed(validation_report: dict) -> tuple[dict, dict]:
@@ -950,10 +963,12 @@ async def create_statement(
                 "",
                 layout_blob,
             )
-            await conn.execute('UPDATE statements SET dedup_hash=$2,duplicate_of=$3 WHERE id=$1', stmt_id, dedup, duplicate)
+            await conn.execute('UPDATE statements SET dedup_hash=$2,duplicate_of=$3,original_extraction_json=$4::jsonb WHERE id=$1', stmt_id, dedup, duplicate, json.dumps(raw_json,default=str))
             await _insert_transactions_for_statement(conn, stmt_id, company_id, transactions)
 
-    return {"id": stmt_id, "total": total, "duplicate_of": duplicate}
+    return {"id": stmt_id, "total": total, "duplicate_of": duplicate,
+            "extraction_status":validation_report.get("review",{}).get("completeness","unknown"),
+            "review_required":not validation_report.get("review",{}).get("permission_to_post",False)}
 
 
 def compute_statement_dedup_hash(
@@ -979,7 +994,7 @@ async def get_statement_by_id_for_firm(stmt_id: int, firm_id: int):
         row = await conn.fetchrow(
             """SELECT s.* FROM statements s
                INNER JOIN companies c ON c.id = s.company_id
-               WHERE s.id = $1 AND c.firm_id = $2""",
+               WHERE s.id = $1 AND c.firm_id = $2 AND s.deleted_at IS NULL AND c.deleted_at IS NULL""",
             stmt_id,
             firm_id,
         )
@@ -1000,7 +1015,7 @@ async def get_statement_processing_status_for_firm(stmt_id: int, firm_id: int):
             f"""SELECT {_STATEMENT_SELECT_STATUS_SQL}
                FROM statements s
                INNER JOIN companies c ON c.id = s.company_id
-               WHERE s.id = $1 AND c.firm_id = $2""",
+               WHERE s.id = $1 AND c.firm_id = $2 AND s.deleted_at IS NULL AND c.deleted_at IS NULL""",
             stmt_id,
             firm_id,
         )
@@ -1015,7 +1030,7 @@ async def get_statement_by_id_with_company(stmt_id: int, firm_id: int):
             f"""SELECT {_STATEMENT_SELECT_DETAIL_SQL}, c.name AS company_name, c.code AS company_code, c.tally_company_name
                FROM statements s
                INNER JOIN companies c ON c.id = s.company_id
-               WHERE s.id = $1 AND c.firm_id = $2""",
+               WHERE s.id = $1 AND c.firm_id = $2 AND s.deleted_at IS NULL AND c.deleted_at IS NULL""",
             stmt_id,
             firm_id,
         )
@@ -1033,7 +1048,7 @@ async def delete_statement(stmt_id):
                 raise ValueError('Posting is awaiting confirmation. Check the recorded result before deleting this statement.')
             if any(row['tally_synced'] or row['tally_pushed_at'] for row in rows):
                 raise ValueError('Statements with posted entries cannot be deleted. Keep the source and record corrections in Tally.')
-            await conn.execute("DELETE FROM statements WHERE id = $1", stmt_id)
+            await conn.execute("UPDATE statements SET deleted_at=NOW() WHERE id=$1", stmt_id)
     return {"ok": True}
 
 
@@ -1086,7 +1101,7 @@ async def insert_manual_transaction(stmt_id: int, after_tx_id: int | None = None
             if not st:
                 return None
             company_id = st["company_id"]
-            firm_row = await conn.fetchrow("SELECT firm_id FROM companies WHERE id = $1", company_id)
+            firm_row = await conn.fetchrow("SELECT firm_id FROM companies WHERE id = $1 AND deleted_at IS NULL", company_id)
             firm_id = firm_row["firm_id"] if firm_row else None
             if expected_firm_id is not None and firm_id != expected_firm_id:
                 raise ValueError('This statement is not available in your firm')
@@ -1204,6 +1219,11 @@ async def insert_manual_transaction(stmt_id: int, after_tx_id: int | None = None
             )
             new_id = new["id"]
             await invalidate_validation(conn, [stmt_id])
+            from accounting.extraction_review import object_value, invalidate, save_review
+            saved_report = object_value(await conn.fetchval('SELECT validation_report_json FROM statements WHERE id=$1',stmt_id))
+            invalidate(saved_report, [], ['amount'])
+            saved_report['status'] = 'STALE'
+            await save_review(conn,stmt_id,saved_report)
             sl_no = await conn.fetchval(
                 """SELECT 1 + COUNT(*) FROM transactions WHERE statement_id = $1 AND (
                        line_sort < $2 OR (line_sort = $2 AND id < $3)
@@ -1264,7 +1284,7 @@ async def apply_statement_revalidation(
                        extracted_closing_balance = $11,
                        computed_total_debits = $12,
                        computed_total_credits = $13,
-                       computed_closing_balance = $14
+                       computed_closing_balance = $14, review_revision=review_revision+1
                    WHERE id = $1""",
                 stmt_id,
                 bank_name,
@@ -1283,17 +1303,8 @@ async def apply_statement_revalidation(
             )
 
             if tx_updates:
-                changed_rows = await conn.fetch(
-                    """UPDATE transactions t SET math_mismatch_flag=v.flag,
-                        revision=revision+1,
-                        is_saved=CASE WHEN v.flag=1 AND COALESCE(t.tally_synced,0)=0 AND t.tally_pushed_at IS NULL THEN 0 ELSE t.is_saved END
-                        FROM unnest($1::int[],$2::int[]) AS v(id,flag)
-                        WHERE t.id=v.id AND t.statement_id=$3
-                        AND COALESCE(t.math_mismatch_flag,0)<>v.flag RETURNING t.id,t.revision,t.math_mismatch_flag""",
-                    [tx['id'] for tx in tx_updates],
-                    [tx['math_mismatch_flag'] for tx in tx_updates],
-                    stmt_id,
-                )
+                from accounting.bank_review import sync_math_flags
+                changed_rows = await sync_math_flags(conn,stmt_id,tx_updates)
 
             await conn.execute("""UPDATE statements SET
                 saved=(SELECT COUNT(*) FROM transactions WHERE statement_id=$1 AND is_saved=1),
@@ -1310,7 +1321,7 @@ async def apply_statement_revalidation(
                     VALUES($1,$2,$3,NULL,'summary_updated',$4::jsonb)''',
                     firm_id, user_id, stmt_id, json.dumps(audit_details, default=str))
 
-    return {"updated": len(tx_updates), "status": validation_report.get("status", ""),
+    return {"updated": len(tx_updates), "status": validation_report.get("status", ""), "review_revision":current["review_revision"]+1,
             "revisions": {row['id']: row['revision'] for row in changed_rows}}
 
 
@@ -1981,7 +1992,7 @@ async def get_user_by_id(user_id: int):
             firm = await conn.fetchval('SELECT firm_id FROM users WHERE id=$1', user_id)
             if firm is not None:
                 await entitlements.enforce_seats(conn, firm)
-            row = await conn.fetchrow('SELECT id,first_name,last_name,email,role,firm_id,is_active,session_version FROM users WHERE id=$1', user_id)
+            row = await conn.fetchrow('SELECT id,first_name,last_name,email,role,firm_id,is_active,session_version,email_verified_at,identity_conflict,deleted_at FROM users WHERE id=$1', user_id)
             return row_to_dict(row) if row else None
 
 
