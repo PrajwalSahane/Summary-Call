@@ -3,10 +3,10 @@ import { Modal } from '../components/WorkspaceUI'
 import { useToast, useTheme } from '../contexts'
 import PropTypes from 'prop-types'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { GoogleLogin, useGoogleOAuth } from '@react-oauth/google'
-import { CheckCircle2, FileCheck2, ShieldCheck, ArrowLeft, Check, Copy, Mountain, Eye, EyeOff } from 'lucide-react'
+import { CheckCircle2, FileCheck2, ShieldCheck, ArrowLeft, Mountain, Eye, EyeOff } from 'lucide-react'
 import { authApi } from '../api'
 
 const googleClientId = clientConfig.googleClientId
@@ -53,49 +53,6 @@ function SegmentToggle({ value, onChange, options }) {
     )
 }
 
-function InviteSuccessView({ code, buttonLabel, onContinue }) {
-    const toast = useToast()
-    const [copied, setCopied] = useState(false)
-
-    async function copyCode() {
-        try {
-            await navigator.clipboard.writeText(code)
-            setCopied(true)
-            toast('Invite code copied', 'success')
-            setTimeout(() => setCopied(false), 2000)
-        } catch {
-            toast('Could not copy code', 'error')
-        }
-    }
-
-    return (
-        <div className="auth-success">
-            <div className="auth-success-icon" aria-hidden="true">
-                <Check size={22} strokeWidth={2.5} />
-            </div>
-            <h2 id="invite-success-title" className="auth-success-title">Your firm is ready</h2>
-            <p className="auth-success-text">
-                Share this invite code so your team can join your workspace.
-            </p>
-            <div className="auth-invite-code-wrap">
-                <code className="auth-invite-code" aria-label={`Invite code: ${code}`}>{code}</code>
-                <button
-                    type="button"
-                    className="auth-invite-copy"
-                    onClick={copyCode}
-                    aria-label={copied ? 'Copied' : 'Copy invite code'}
-                >
-                    {copied ? <Check size={15} /> : <Copy size={15} />}
-                    {copied ? 'Copied' : 'Copy'}
-                </button>
-            </div>
-            <button className="auth-pill-btn auth-pill-btn--primary w-full" type="button" onClick={onContinue}>
-                {buttonLabel}
-            </button>
-        </div>
-    )
-}
-
 function AuthSubmitButton({ loading, loadingLabel, children }) {
     return (
         <button className="auth-pill-btn auth-pill-btn--primary w-full" type="submit" disabled={loading}>
@@ -114,20 +71,18 @@ export default function Login() {
     const [loading, setLoading] = useState(false)
     const [showPw, setShowPw] = useState(false)
     const [regMode, setRegMode] = useState('create')
-    const [inviteSuccess, setInviteSuccess] = useState('')
     const [form, setForm] = useState({ first_name: '', last_name: '', email: '', password: '', mobile: '', firm_name: '', invite_code: '' })
 
     const [googlePending, setGooglePending] = useState(null)
     const [googleRegMode, setGoogleRegMode] = useState('create')
     const [googleFirmName, setGoogleFirmName] = useState('')
     const [googleInviteCode, setGoogleInviteCode] = useState('')
-    const [googleInviteSuccess, setGoogleInviteSuccess] = useState('')
 
     const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
     function completeLogin(data) {
         localStorage.setItem('pvs_token', data.token)
-        if (data.refresh_token) localStorage.setItem('pvs_refresh_token', data.refresh_token)
+        localStorage.removeItem('pvs_refresh_token')
         localStorage.setItem('pvs_user', JSON.stringify(data.user))
         if (data.user?.theme_preference) {
             setTheme(data.user.theme_preference)
@@ -142,6 +97,10 @@ export default function Login() {
         setLoading(true)
         try {
             const { data } = await authApi.login({ email: form.email, password: form.password })
+            if (data.code === 'email_verification_required') {
+                navigate('/account', { state: { email: form.email, recoveryToken: data.recovery_token } })
+                return
+            }
             completeLogin(data)
         } catch (e) { toast(e.message, 'error') }
         finally { setLoading(false) }
@@ -149,24 +108,19 @@ export default function Login() {
 
     async function doRegister(e) {
         e.preventDefault()
-        if (!form.first_name || !form.email || !form.password) { toast('Fill all required fields', 'error'); return }
-        if (form.password.length < 12 || form.password.length > 128) { toast('Use a password between 12 and 128 characters', 'error'); return }
+        if (!form.first_name || !form.email) { toast('Fill all required fields', 'error'); return }
         if (regMode === 'create' && !form.firm_name.trim()) { toast('Enter your firm name', 'error'); return }
         if (regMode === 'join' && !form.invite_code.trim()) { toast('Enter the invite code from your admin', 'error'); return }
         setLoading(true)
         try {
             const payload = {
                 first_name: form.first_name, last_name: form.last_name,
-                email: form.email, password: form.password, mobile: form.mobile,
+                email: form.email, mobile: form.mobile,
                 ...(regMode === 'create' ? { firm_name: form.firm_name } : { invite_code: form.invite_code }),
             }
             const { data } = await authApi.register(payload)
-            if (regMode === 'create' && data.invite_code) {
-                setInviteSuccess(data.invite_code)
-            } else {
-                toast('Account created! Please login.', 'success')
-                setTab('login')
-            }
+            toast(data.message || 'Check your email to verify your account.', 'success', 12000)
+            setTab('login')
         } catch (e) { toast(e.message, 'error') }
         finally { setLoading(false) }
     }
@@ -224,19 +178,8 @@ export default function Login() {
                     : { invite_code: googleInviteCode.trim() }),
             }
             const { data } = await authApi.googleLogin(payload)
-            if (googleRegMode === 'create' && data.invite_code) {
-                localStorage.setItem('pvs_token', data.token)
-                if (data.refresh_token) localStorage.setItem('pvs_refresh_token', data.refresh_token)
-                localStorage.setItem('pvs_user', JSON.stringify(data.user))
-                if (data.user?.theme_preference) {
-                    setTheme(data.user.theme_preference)
-                }
-                setGoogleInviteSuccess(data.invite_code)
-                setGooglePending(null)
-            } else {
-                completeLogin(data)
-                setGooglePending(null)
-            }
+            completeLogin(data)
+            setGooglePending(null)
         } catch (err) {
             toast(err.message, 'error')
         } finally {
@@ -312,7 +255,8 @@ export default function Login() {
                                         </button>
                                     </div>
 
-                                    <AuthSubmitButton loading={loading} loadingLabel="Signing in…">
+                                    <Link to="/account">Recover or verify your account</Link>
+                        <AuthSubmitButton loading={loading} loadingLabel="Signing in…">
                                         Sign in
                                     </AuthSubmitButton>
                                 </form>
@@ -340,14 +284,6 @@ export default function Login() {
                             <p className="auth-subtitle">Set up your firm or join with an invite code</p>
 
                             <form className="auth-form auth-form--register" onSubmit={doRegister}>
-                                {inviteSuccess ? (
-                                    <InviteSuccessView
-                                        code={inviteSuccess}
-                                        buttonLabel="Continue to Login"
-                                        onContinue={() => { setInviteSuccess(''); setTab('login') }}
-                                    />
-                                ) : (
-                                    <>
                                         <SegmentToggle
                                             value={regMode}
                                             onChange={setRegMode}
@@ -393,15 +329,7 @@ export default function Login() {
                                             autoComplete="tel"
                                         />
 
-                                        <input
-                                            id="reg-password" aria-label="Password"
-                                            className="auth-pill-input"
-                                            type="password"
-                                            placeholder="Password (12–128 characters)"
-                                            value={form.password}
-                                            onChange={e => set('password', e.target.value)}
-                                            autoComplete="new-password"
-                                        />
+                                        <p className="auth-hint">Verify your email first, then choose your password.</p>
 
                                         {regMode === 'create' ? (
                                             <div className="auth-field-group">
@@ -412,7 +340,7 @@ export default function Login() {
                                                     value={form.firm_name}
                                                     onChange={e => set('firm_name', e.target.value)}
                                                 />
-                                                <p className="auth-hint">You&apos;ll become the admin and receive an invite code.</p>
+                                                <p className="auth-hint">You&apos;ll become the admin. Invite each teammate by email from Settings.</p>
                                             </div>
                                         ) : (
                                             <div className="auth-field-group">
@@ -420,19 +348,19 @@ export default function Login() {
                                                     id="reg-invite" aria-label="Invite code"
                                                     className="auth-pill-input auth-invite-input"
                                                     placeholder="Invite code"
-                                                    maxLength={6}
+                                                    maxLength={64}
                                                     value={form.invite_code}
-                                                    onChange={e => set('invite_code', e.target.value.toUpperCase())}
+                                                    onChange={e => set('invite_code', e.target.value)}
                                                 />
-                                                <p className="auth-hint">Ask your firm admin for this code.</p>
+                                                <p className="auth-hint">Paste the single-use token from your invitation email.</p>
                                             </div>
                                         )}
 
                                         <AuthSubmitButton
                                             loading={loading}
-                                            loadingLabel={regMode === 'create' ? 'Creating firm…' : 'Joining firm…'}
+                                            loadingLabel="Sending verification…"
                                         >
-                                            {regMode === 'create' ? 'Create account' : 'Join firm'}
+                                            Send verification link
                                         </AuthSubmitButton>
 
                                         <p className="auth-footer">
@@ -441,8 +369,6 @@ export default function Login() {
                                                 Sign in
                                             </button>
                                         </p>
-                                    </>
-                                )}
                             </form>
                         </>
                     )}
@@ -493,7 +419,7 @@ export default function Login() {
                                             onChange={e => setGoogleFirmName(e.target.value)}
                                             autoFocus
                                         />
-                                        <p className="auth-hint">You&apos;ll become the admin and receive an invite code.</p>
+                                        <p className="auth-hint">You&apos;ll become the admin. Invite each teammate by email from Settings.</p>
                                     </div>
                                 ) : (
                                     <div className="auth-field-group">
@@ -501,12 +427,12 @@ export default function Login() {
                                             id="google-invite" aria-label="Invite code"
                                             className="auth-pill-input auth-invite-input"
                                             placeholder="Invite code"
-                                            maxLength={6}
+                                            maxLength={64}
                                             value={googleInviteCode}
-                                            onChange={e => setGoogleInviteCode(e.target.value.toUpperCase())}
+                                            onChange={e => setGoogleInviteCode(e.target.value)}
                                             autoFocus
                                         />
-                                        <p className="auth-hint">Ask your firm admin for this code.</p>
+                                        <p className="auth-hint">Paste the single-use token from your invitation email.</p>
                                     </div>
                                 )}
 
@@ -530,30 +456,10 @@ export default function Login() {
                 ) : null}
             </AnimatePresence>
 
-            <AnimatePresence>
-                {googleInviteSuccess ? (
-                    <Modal label="Your firm is ready" busy={loading} onClose={() => { setGoogleInviteSuccess(''); navigate('/dashboard') }} className="auth-native-modal">
-                        <motion.div
-                            className="auth-card auth-card--modal"
-                            initial={{ opacity: 0, y: 12, scale: 0.98 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                            transition={{ duration: 0.2 }}
-                        >
-                            <InviteSuccessView
-                                code={googleInviteSuccess}
-                                buttonLabel="Go to Dashboard"
-                                onContinue={() => { setGoogleInviteSuccess(''); navigate('/dashboard') }}
-                            />
-                        </motion.div>
-                    </Modal>
-                ) : null}
-            </AnimatePresence>
         </div>
     )
 }
 
 GoogleSignInButton.propTypes = { onSuccess: PropTypes.func, onError: PropTypes.func, disabled: PropTypes.bool }
 SegmentToggle.propTypes = { value: PropTypes.string, onChange: PropTypes.func.isRequired, options: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.string)).isRequired }
-InviteSuccessView.propTypes = { code: PropTypes.string, buttonLabel: PropTypes.string, onContinue: PropTypes.func.isRequired }
 AuthSubmitButton.propTypes = { loading: PropTypes.bool, loadingLabel: PropTypes.string, children: PropTypes.node }

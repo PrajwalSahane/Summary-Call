@@ -32,9 +32,9 @@
 .reference-cell-error { display:block; color:var(--red); font-size:var(--text-xs); white-space:normal; }
 .bank-review-page .bank-status-button { font-size:var(--text-xs); gap:3px; }
 .bank-review-page .bank-status-button > svg { display:none; }
-.bank-review-page .bank-reference { font-size:var(--text-xs); }
 .bank-review-page .bank-pagination { padding:8px 12px; font-size:var(--text-xs); }
-.bank-review-page .bank-row-actions { white-space: nowrap; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.bank-review-page .bank-row-actions { white-space: nowrap; vertical-align: middle; }
+.bank-review-page .bank-row-actions > div { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .bank-review-page .bank-row-actions .icon-button { width: 22px; height: 22px; min-width: 22px; min-height: 22px; padding: 0; }
 @media(max-width:640px) {
   .reference-review-actions { width:100%; justify-content:flex-end; }
@@ -59,3 +59,10 @@
 button.reference-column-filter { text-align:left; cursor:pointer; }
 
 .bank-entry-table th { vertical-align: middle; }
+
+.bank-entry-table tr.is-math-mismatch > td {
+    background: var(--red-dim, #fff1f0);
+}
+.bank-entry-table tr.is-math-mismatch > td:first-child {
+    box-shadow: inset 3px 0 var(--red, #b42318);
+}

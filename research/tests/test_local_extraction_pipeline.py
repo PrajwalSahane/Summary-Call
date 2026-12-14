@@ -15,7 +15,7 @@ def _settings(monkeypatch, strategy):
     monkeypatch.setattr(
         extraction,
         "get_settings",
-        lambda: SimpleNamespace(BANK_EXTRACTION_STRATEGY=strategy),
+        lambda: SimpleNamespace(BANK_EXTRACTION_STRATEGY=strategy, BANK_FULL_AI_ENABLED=True),
     )
 
 
@@ -424,3 +424,27 @@ async def test_unsupported_local_document_is_not_sent_to_provider(monkeypatch):
     with pytest.raises(ImportProblem, match='one INR'):
         await extraction.extract_from_saved_pdf('fixture.pdf', '', 1, 'test')
     ai.assert_not_awaited()
+
+
+@pytest.mark.parametrize('description,marker,valid', [
+    ('', ['description'], True), ('', [], False), (None, ['description'], False),
+    (' ', ['description'], False), ('Present text', ['description'], False),
+    ('\ufffd', [], False), ('', ['amount'], False),
+])
+def test_blank_narration_requires_explicit_source_evidence(description, marker, valid):
+    candidate = _local_candidate()
+    candidate['transactions'][0].update(description=description, source_blank_fields=marker)
+    assert extraction._valid_local_candidate(candidate) is valid
+
+
+def test_empty_ocr_output_is_not_evidence_of_a_blank_source_cell():
+    candidate = _local_candidate()
+    candidate['transactions'][0].update(description='', source_blank_fields=['description'])
+    candidate['pages'][2]['method'] = 'ocr'
+    assert not extraction._valid_local_candidate(candidate)
+
+
+@pytest.fixture(autouse=True)
+def mocked_pdf_hash_for_pipeline_boundary(monkeypatch):
+    # These boundary tests inject decoded candidates instead of reading real PDFs.
+    monkeypatch.setattr(extraction, 'source_digest', lambda path: 'e' * 64)

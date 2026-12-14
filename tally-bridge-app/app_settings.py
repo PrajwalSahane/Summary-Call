@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
+import ipaddress
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -34,6 +36,8 @@ class BridgeSettings:
         return f"http://{self.bridge_host}:{self.bridge_port}"
 
     def apply_env(self) -> None:
+        if not ipaddress.ip_address(self.bridge_host).is_loopback or not self.bridge_token:
+            raise ValueError('Use a loopback address and a pairing token')
         os.environ["TALLY_BRIDGE_HOST"] = self.bridge_host.strip() or "127.0.0.1"
         os.environ["TALLY_BRIDGE_PORT"] = str(self.bridge_port or 17412)
         os.environ["TALLY_SERVER_URL"] = (self.tally_url or "http://127.0.0.1:9000").rstrip("/")
@@ -52,10 +56,12 @@ class BridgeSettings:
 def load_settings() -> BridgeSettings:
     path = settings_path()
     if not path.is_file():
-        return BridgeSettings()
+        settings = BridgeSettings(bridge_token=secrets.token_urlsafe(48))
+        save_settings(settings)
+        return settings
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        return BridgeSettings(
+        settings = BridgeSettings(
             bridge_host=str(raw.get("bridge_host", "127.0.0.1")),
             bridge_port=int(raw.get("bridge_port", 17412)),
             tally_url=str(raw.get("tally_url", "http://127.0.0.1:9000")),
@@ -64,14 +70,24 @@ def load_settings() -> BridgeSettings:
             start_on_login=bool(raw.get("start_on_login", False)),
             auto_start_bridge=bool(raw.get("auto_start_bridge", True)),
         )
-    except (OSError, json.JSONDecodeError, TypeError, ValueError):
-        return BridgeSettings()
+        if not settings.bridge_token:
+            settings.bridge_token = secrets.token_urlsafe(48)
+            save_settings(settings)
+        return settings
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise RuntimeError('Bridge settings could not be read; repair them before starting') from exc
 
 
 def save_settings(settings: BridgeSettings) -> None:
     path = settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(asdict(settings), indent=2), encoding="utf-8")
+    temporary=path.with_suffix('.tmp')
+    fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+    with os.fdopen(fd,'w',encoding='utf-8') as output:
+        output.write(json.dumps(asdict(settings),indent=2))
+        output.flush()
+        os.fsync(output.fileno())
+    os.replace(temporary,path)
 
 
 def executable_path() -> str:

@@ -926,3 +926,7 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def delete_job(job_id,root=None):
+    return _delete_matching(lambda manifest:str(manifest.get('job_id'))==str(job_id),root)

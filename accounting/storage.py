@@ -53,6 +53,25 @@ def write_source(path, raw):
     path = Path(path)
     with write_guard(path.parent):
         ensure_capacity(path.parent, len(raw))
-        with path.open('xb') as output:
-            output.write(raw)
-            output.flush()
+        import os
+        temporary=None
+        try:
+            with NamedTemporaryFile(dir=path.parent,prefix='.admission-',delete=False) as output:
+                temporary=Path(output.name)
+                output.write(raw)
+                output.flush()
+                os.fsync(output.fileno())
+            os.link(temporary,path)
+            temporary.unlink()
+            directory_fd=os.open(path.parent,os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        finally:
+            if temporary:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    import logging
+                    logging.getLogger(__name__).warning('source_temporary_cleanup_failed')

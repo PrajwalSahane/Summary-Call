@@ -88,37 +88,32 @@ test('claimed transactions cannot be selected for another posting', () => {
     assert.deepEqual(eligibleBankRows(rows).map(row => row.id), [1])
 })
 
-test('bank posting reserves first and sends the exact frozen payload and target', async () => {
+test('bank posting reserves first and sends only the batch token and polls authoritative status', async () => {
     const calls = []
     const batch = { token: 'reserved', xml: '<frozen />', company: 'Frozen Company', tally_url: 'http://test-tally:9000' }
     const result = { ok: true, data: { diagnostics: { created: 2 } } }
     const outcome = await submitBankPosting({
         request: { revisions: { 1: 2 } }, config: { bridgeBase: 'http://test-bridge', tallyCompany: 'Changed', tallyUrl: 'wrong' },
         prepare: async request => { calls.push('prepare'); assert.deepEqual(request.revisions, { 1: 2 }); return batch },
-        send: async (xml, cfg, opts) => {
+        send: async (token, cfg) => {
             calls.push('send')
-            assert.equal(xml, batch.xml)
-            assert.equal(cfg.tallyCompany, batch.company)
-            assert.equal(cfg.tallyUrl, batch.tally_url)
+            assert.equal(token, batch.token)
             assert.equal(cfg.bridgeBase, 'http://test-bridge')
-            assert.equal(opts.importKind, 'vouchers')
             return result
         },
-        record: async (token, evidence) => { calls.push('record'); assert.equal(token, batch.token); assert.equal(evidence, result); return { status: 'posted' } },
+        status: async token => { calls.push('status'); assert.equal(token, batch.token); return { status: 'posted' } },
     })
-    assert.deepEqual(calls, ['prepare', 'send', 'record'])
+    assert.deepEqual(calls, ['prepare', 'send', 'status'])
     assert.equal(outcome.outcome.status, 'posted')
 })
 
-test('an interrupted bridge response is recorded as uncertain rather than unsent', async () => {
+test('an interrupted bridge response polls the cloud without inventing an outcome', async () => {
     const outcome = await submitBankPosting({
         request: {}, config: {},
         prepare: async () => ({ token: 'reserved', xml: '<frozen />' }),
         send: async () => { throw new Error('Connection interrupted') },
-        record: async (_token, result) => {
-            assert.equal(result.ok, false)
-            assert.equal(result.data, null)
-            assert.equal(result.not_sent, undefined)
+        status: async token => {
+            assert.equal(token, 'reserved')
             return { status: 'uncertain' }
         },
     })
@@ -134,7 +129,17 @@ test('failed reservation never sends vouchers and a lost acknowledgment requires
     assert.equal(sent, 0)
     await assert.rejects(submitBankPosting({
         request: {}, config: {}, prepare: async () => ({ token: 'reserved', xml: '<frozen />' }), send,
-        record: async () => { throw new Error('API offline') },
-    }), /remain locked/)
+        status: async () => { throw new Error('API offline') },
+    }), /API offline/)
     assert.equal(sent, 1)
+})
+
+
+test('blank-detail review includes narration and balance, but not optional references or zero balances', async () => {
+    const { blankBankDetails } = await import('../src/utils/bankStatement.js')
+    assert.deepEqual(blankBankDetails({ narration: 'Payment', balance: '0.00', cheque_no: '' }), [])
+    assert.deepEqual(blankBankDetails({ narration: ' \n ', balance: '100.00' }), ['narration'])
+    assert.deepEqual(blankBankDetails({ narration: 'Payment', balance: null }), ['running balance'])
+    assert.deepEqual(blankBankDetails({ narration: '', balance: '' }), ['narration', 'running balance'])
+    assert.deepEqual(blankBankDetails({ narration: 'Added', balance: 0 }), [])
 })

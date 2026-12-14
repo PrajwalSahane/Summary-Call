@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { Database, Save, ArrowUpRight } from 'lucide-react'
 import { companiesApi, tallyMastersApi } from '../api'
 import { getTallyBridgeConfig, tallyImportXmlViaBridge } from '../tallyBridge'
-import { masterXml } from '../utils/masterXml'
 import { useTally } from '../contexts'
 import { EmptyState, Notice, PageHeader } from '../components/WorkspaceUI'
 import './workspace.css'
@@ -103,7 +102,13 @@ export default function MasterEditor() {
         setError('')
         setSuccess('')
         try {
-            const xml = masterXml(form)
+            const { data } = await tallyMastersApi.masterXml({
+                company: form.company, name: form.name, action: form.action, original_name: form.originalName,
+                parent: form.parent, gstin: form.gstin, state: form.state,
+                opening_balance: form.openingBalance === '' || form.openingBalance == null ? null : String(form.openingBalance),
+                bill_wise: Boolean(form.billWise),
+            })
+            const xml = data.xml
             const result = await tallyImportXmlViaBridge(xml, getTallyBridgeConfig(), {
                 importKind: 'masters',
             })

@@ -1,6 +1,6 @@
 version = 1
-revision = 3
-requires-python = ">=3.13"
+revision = 5
+requires-python = ">=3.13.15"
 resolution-markers = [
     "python_full_version >= '3.14'",
     "python_full_version < '3.14'",
@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "ca-systems",
+    "dashboard",
     "tally-bridge-app",
 ]
 
@@ -145,14 +146,17 @@ dependencies = [
     { name = "google-genai" },
     { name = "httpx" },
     { name = "mistralai" },
+    { name = "onnxruntime" },
     { name = "opendataloader-pdf" },
     { name = "openpyxl" },
     { name = "pdfplumber" },
     { name = "pydantic" },
     { name = "pyjwt" },
     { name = "pymupdf" },
+    { name = "pypdfium2" },
     { name = "python-dotenv" },
     { name = "python-multipart" },
+    { name = "rapidocr" },
     { name = "razorpay" },
     { name = "uvicorn" },
     { name = "xlrd" },
@@ -182,6 +186,7 @@ requires-dist = [
     { name = "google-genai", specifier = ">=1.65.0" },
     { name = "httpx", specifier = ">=0.28.1,<0.29" },
     { name = "mistralai", specifier = ">=1.12.4" },
+    { name = "onnxruntime", specifier = "==1.30.0" },
     { name = "onnxruntime", marker = "extra == 'local-ocr'", specifier = "==1.30.0" },
     { name = "opendataloader-pdf", specifier = ">=0.1.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
@@ -189,9 +194,11 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyjwt", specifier = ">=2.10.0" },
     { name = "pymupdf", specifier = ">=1.24.0" },
+    { name = "pypdfium2", specifier = "==5.13.0" },
     { name = "pypdfium2", marker = "extra == 'local-ocr'", specifier = "==5.13.0" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
     { name = "python-multipart", specifier = ">=0.0.32,<0.1" },
+    { name = "rapidocr", specifier = "==3.9.2" },
     { name = "rapidocr", marker = "extra == 'local-ocr'", specifier = "==3.9.2" },
     { name = "razorpay", specifier = ">=2.0.1" },
     { name = "uvicorn", specifier = ">=0.41.0" },
@@ -379,6 +386,25 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/63/8e/f1f955e0921dd2b6d22eae7e8d24a4c4b638d10735ffbf6a71f99eb0fcb8/cryptography-50.0.1-cp39-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:fd3718b960d0b5dd213cdf03f3bcb7000e69dda0de8b956061947ff6bcff5558", size = 4888413, upload-time = "2026-08-25T19:45:20.4Z" },
     { url = "https://files.pythonhosted.org/packages/1f/ab/89e2b798d2c3925f82e2bb72d5979f3d2f6da2dd22ef4a8cd8b70d920039/cryptography-50.0.1-cp39-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:2a93d05e34d5f67fba6f891fe85d929999baa7195e853923ea6d7576c9e68c5e", size = 5044355, upload-time = "2026-08-25T19:45:22.353Z" },
     { url = "https://files.pythonhosted.org/packages/99/89/87ef49ffe383ef4e147d27b7bf2088fb0b54ea409dd87b5a89442e5828a5/cryptography-50.0.1-cp39-abi3-win_amd64.whl", hash = "sha256:55d16b1ef3ee0958d893a977b19777887e546c9954ea81b200c3301a864013f2", size = 3875429, upload-time = "2026-08-25T19:45:24.418Z" },
+]
+
+[[package]]
+name = "dashboard"
+version = "0.1.0"
+source = { editable = "Dashboard" }
+dependencies = [
+    { name = "asyncpg" },
+    { name = "fastapi" },
+    { name = "pydantic" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "asyncpg", specifier = ">=0.30.0" },
+    { name = "fastapi", specifier = ">=0.141.1,<0.142" },
+    { name = "pydantic", specifier = ">=2.12.5,<3" },
+    { name = "uvicorn", specifier = ">=0.41.0" },
 ]
 
 [[package]]

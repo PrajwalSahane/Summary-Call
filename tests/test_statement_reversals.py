@@ -174,20 +174,13 @@ async def test_public_worker_uses_actual_no_ocr_local_worker_and_preserves_rever
 ):
     source = _single_reversal_source(column="debit", value="-100.00", balance="1100.00")
     path = _render_source(tmp_path, source, name="hdfc-worker.pdf")
-    monkeypatch.setattr(
-        bank_extraction,
-        "get_settings",
-        lambda: type("Settings", (), {
-            "BANK_EXTRACTION_STRATEGY": "library_first",
-            "BANK_LOCAL_OCR_ENABLED": False,
-            "BANK_LOCAL_SLM_ENABLED": False,
-            "BANK_LAYOUT_GUIDANCE_ENABLED": False,
-            "BANK_LOCAL_TIMEOUT_SECONDS": 180,
-        })(),
-    )
+    from accounting.local_recovery import extract_local_candidates
+    candidate = await extract_local_candidates(str(path), allow_ocr=False, timeout=30)
+    monkeypatch.setattr('accounting.config_extraction.extract', AsyncMock(return_value=candidate))
+    monkeypatch.setattr(bank_extraction, 'accounting_pool', AsyncMock(return_value=object()))
     ai = AsyncMock(side_effect=AssertionError("accepted local reversal must not call AI"))
     mappings = AsyncMock()
-    monkeypatch.setattr(bank_extraction, "_extract_from_ai", ai)
+    monkeypatch.setattr('accounting.document_ai.try_extract', ai)
     monkeypatch.setattr(bank_extraction, "apply_saved_ledger_mappings", mappings)
 
     result = await bank_extraction.extract_from_saved_pdf(str(path), "HDFC Bank", 7, "hdfc-reversal")

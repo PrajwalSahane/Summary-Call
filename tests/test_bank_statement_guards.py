@@ -32,7 +32,7 @@ async def test_posted_statement_keeps_its_source_but_unposted_statement_can_be_d
     await module.delete_statement(2)
     async with pool.acquire() as conn:
         assert await conn.fetchval('SELECT COUNT(*) FROM statements WHERE id=1') == 1
-        assert await conn.fetchval('SELECT COUNT(*) FROM statements WHERE id=2') == 0
+        assert await conn.fetchval('SELECT COUNT(*) FROM statements WHERE id=2 AND deleted_at IS NULL') == 0
 
 
 @pytest.mark.asyncio
@@ -46,4 +46,4 @@ async def test_company_deletion_cannot_bypass_accounting_history_guards(bank_db)
     async with pool.acquire() as conn:
         assert await conn.fetchval('SELECT COUNT(*) FROM companies WHERE id=1') == 1
         assert await conn.fetchval('SELECT COUNT(*) FROM transactions WHERE statement_id=1') == 120
-        assert await conn.fetchval('SELECT COUNT(*) FROM companies WHERE id=3') == 0
+        assert await conn.fetchval('SELECT COUNT(*) FROM companies WHERE id=3 AND deleted_at IS NULL') == 0

@@ -14,7 +14,7 @@ import re
 import sys
 
 from accounting.imports import MAX_RECORDS
-from accounting.statement_fields import lines, parse_amount, parse_column_money, parse_date, parse_money
+from accounting.statement_fields import DATE_TOKEN, row_has_date, lines, parse_amount, parse_column_money, parse_date, parse_money
 from accounting.statement_layout import (table_layouts as _table_layouts,
                                          header_layout as _header_layout, continued_layout as _continued_layout,
                                          REFERENCE_FIELDS)
@@ -205,7 +205,8 @@ def _finish_fragment(fragment):
     if balance is None and balance_text.strip() not in ('', '-', '—', '–'):
         return None, 'invalid_balance'
     description = _text(fragment['cells'].get('description', []))
-    if not description or '\ufffd' in description or len(description) > 10000:
+    source_blank = not fragment.get('scanned') and fragment['cells'].get('description') == []
+    if (not description and not source_blank) or '\ufffd' in description or len(description) > 10000:
         return None, 'missing_or_invalid_narration'
     references = {name: _text(fragment['cells'][name]) for name in fragment['cells'] if name in REFERENCE_FIELDS}
     reference = next(iter(references.values()), '') if len(references) <= 1 else '\n'.join(
@@ -215,13 +216,37 @@ def _finish_fragment(fragment):
             'voucher_type': None if activity else 'Receipt' if amount[1] == 'Deposit' else 'Payment',
             **({'activity_status': 'failed', 'raw_amounts': {key: cells.get(key, '') for key in (('debit', 'credit') if fragment['mode'] == 'split' else ('amount', 'direction'))}} if activity else {}),
             'reference_number': reference,
+            **({'source_blank_fields': ['description']} if source_blank else {}),
             **({'references': references} if references else {}),
             **({'source_reversal': reversal} if reversal else {}),
             **({'row_id': fragment['row_id']} if 'row_id' in fragment else {}),
             'page_number': fragment['page_number'], 'source_rects': fragment['source_rects']}, None
 
 
-def _merge_prefix(pending, prefix, page, layout, page_number):
+def _carried_narration(pending, prefix, layout, next_top=None):
+    """Borderless pages have no drawn edges. Accept only narration-only text that
+    opens a continued page directly above its first dated row: no date, no money,
+    every word inside a text column, and a line pitch matching the open row."""
+    from accounting.statement_layout import TEXT_FIELDS
+    if not layout.get('borderless'):
+        return False
+    text = [bounds for name, bounds in layout['columns'].items() if name in TEXT_FIELDS]
+    if not text or not all(any(_inside(w, bounds) for bounds in text) for w in prefix):
+        return False
+    if any(parse_date(w['text']) or parse_money(w['text']) is not None and re.search(r'\d[.,]\d{2}\b', w['text'])
+           for w in prefix):
+        return False
+    rows = lines(prefix)
+    pitch = max(pending['font_height'] * 2.2, 4)
+    tops = [min(w['top'] for w in line) for line in rows]
+    # The block must touch the page's first dated row like a wrapped line;
+    # detached text above it (a caption, a note) has no proven owner.
+    if next_top is None or next_top - max(w['bottom'] for w in prefix) > max(4.0, pending['font_height'] * 1.2):
+        return False
+    return len(rows) <= 6 and all(b - a <= pitch for a, b in zip(tops, tops[1:]))
+
+
+def _merge_prefix(pending, prefix, page, layout, page_number, next_top=None):
     from accounting.statement_layout import compatible
     if not pending or not compatible(pending['layout'], layout):
         return False
@@ -230,8 +255,9 @@ def _merge_prefix(pending, prefix, page, layout, page_number):
         # elsewhere above a new row has no proven owner.
         edge_gap = pending['layout'].get('bottom', float('inf')) - pending['tail_bottom']
         prefix_gap = min(w['top'] for w in prefix) - layout['top']
-        if not (not layout.get('borderless') and 0 <= edge_gap <= pending['font_height'] * 1.5
-                and 0 <= prefix_gap <= pending['font_height'] * 1.5):
+        drawn = (not layout.get('borderless') and 0 <= edge_gap <= pending['font_height'] * 1.5
+                 and 0 <= prefix_gap <= pending['font_height'] * 1.5)
+        if not drawn and not _carried_narration(pending, prefix, layout, next_top):
             return False
     cells = {name: [w for w in prefix if _inside(w, bounds)] for name, bounds in layout['columns'].items()}
     if any(cells.get(name) for name in cells if name == 'date' or name.endswith('_date')):
@@ -254,13 +280,18 @@ def _merge_prefix(pending, prefix, page, layout, page_number):
 
 
 def _summary_line(words, columns):
-    inline_balance = re.fullmatch(r'((?:opening|closing|brought forward|carried forward) balance)\s*:?\s+(.+)', _cell(words), re.I)
+    inline_balance = re.fullmatch(r'((?:opening|closing|brought forward|carried forward) balance)(?:\s+(?:as\s+(?:on|of|at)|on)\s+[^:]{4,30}?)?\s*:?\s+([^\s:]+(?:\s*\(?(?:cr|dr)\.?\)?)?)', _cell(words), re.I)
     if inline_balance and parse_money(inline_balance[2]) is not None:
-        return 'balance', inline_balance[1].lower()
+        # The label spans everything before the value ("closing balance as on 30 apr 2026:").
+        return 'balance', _cell(words)[:inline_balance.start(2)].lower()
     financial_left = min(bounds[0] for name, bounds in columns.items() if name in _FINANCIAL)
     label = _cell([w for w in words if _center(w)[0] < financial_left]).lower().strip(' :')
-    if re.fullmatch(r'(?:grand |page |cumulative )?totals?', label):
+    if re.fullmatch(r'(?:grand |page |cumulative |transaction |transactions |sub ?|period |statement )?totals?(?: for (?:the )?(?:page|period|statement))?', label):
         return 'total', label
+    # A final "Total <debit> <credit>" line has no separate label column.
+    unlabeled = re.fullmatch(r'total\s+(\S+)\s+(\S+)', _cell(words), re.I)
+    if unlabeled and parse_money(unlabeled.group(1)) is not None and parse_money(unlabeled.group(2)) is not None:
+        return 'total', 'total'
     if re.fullmatch(r'(?:opening|closing|brought forward|carried forward|balance brought forward|balance carried forward|balance b/f|balance c/f|b/f|c/f)(?: balance)?', label):
         return 'balance', label
     return None, label
@@ -278,7 +309,7 @@ def _summary_trace_line(text):
 
 
 def _read_rows(page, words, layout, page_number, scanned, *, prior_rows=(), period=None,
-               trace=None, row_offset=0):
+               trace=None, row_offset=0, printed_out=None):
     columns = layout['columns']
     inline = layout.get('inline_order') == ('date', 'description', 'amount', 'balance')
     body = [w for w in words if w['top'] >= layout['top'] - 1
@@ -419,6 +450,7 @@ def _read_rows(page, words, layout, page_number, scanned, *, prior_rows=(), peri
         if any(w.get('confidence', 1) < .95 for w in row_words):
             reasons.append('low_ocr_confidence')
         result.append(_fragment(page, row_words, layout, page_number, anchor['date'], cells=cells))
+        result[-1]['scanned'] = scanned
         used.update(id(w) for w in row_words)
         if trace is not None:
             trace.append({'page': page_number, 'kind': 'transaction', 'classification': 'transaction',
@@ -447,9 +479,18 @@ def _read_rows(page, words, layout, page_number, scanned, *, prior_rows=(), peri
             trace.append({'page': page_number, 'kind': 'unresolved', 'classification': 'unassigned',
                           'owner': None, 'reason': reason, 'reasons': [reason],
                           'rect': _rect(remaining, page, page_number)})
+    printed = {}
     for kind, label, line in summary_lines:
         values = {name: parse_column_money(_cell([w for w in line if _inside(w, columns[name])]), name)
                   for name in ('debit', 'credit') if name in columns}
+        if kind == 'total' and (values.get('debit') is None or values.get('credit') is None):
+            unlabeled = re.fullmatch(r'total\s+(\S+)\s+(\S+)', _cell(line), re.I)
+            if unlabeled:
+                values['debit'] = parse_money(unlabeled.group(1))
+                values['credit'] = parse_money(unlabeled.group(2))
+        if kind == 'total' and values.get('debit') is not None and values.get('credit') is not None:
+            printed['total_debits'] = values['debit']
+            printed['total_credits'] = values['credit']
         if kind == 'total':
             scoped = result if label == 'page total' else [*prior_rows, *result]
             parsed = [_finish_fragment(r)[0] for r in scoped]
@@ -471,6 +512,8 @@ def _read_rows(page, words, layout, page_number, scanned, *, prior_rows=(), peri
             trace.append({'page': page_number, 'kind': kind, 'classification': 'summary',
                           'owner': None, 'reasons': [], 'label': label,
                           'rect': _rect(line, page, page_number)})
+    if printed_out is not None and printed:
+        printed_out.append(printed)
     return result, sorted(set(reasons)), prefix
 
 
@@ -489,9 +532,32 @@ def _summary_values(transactions, *, source_columns=False):
                 sign = 1 if reversal['column'] == 'debit' else -1
                 expected['debit_count'] += sign
                 expected['credit_count'] -= sign
-    if transactions:
+    if transactions and transactions[-1].get('balance') is not None:
         expected['closing_balance'] = transactions[-1]['balance']
     return expected
+
+
+def _supply_safe_closing(transactions, summary):
+    """Use the last printed balance as closing only when another printed figure anchors it.
+
+    A statement that prints no opening, closing or totals keeps that absence, so an
+    exact running-balance chain cannot be posted as a fully reconciled statement.
+    """
+    if summary.get('closing_balance') is not None or not transactions:
+        return
+    last = transactions[-1].get('balance')
+    if last is None:
+        return
+    anchored = summary.get('opening_balance') is not None or (
+        summary.get('total_debits') is not None and summary.get('total_credits') is not None)
+    if not anchored:
+        return
+    from AI.statement_math_validator import reconcile_balances
+    reconciliation = reconcile_balances(transactions, summary, tolerance=ZERO)
+    if reconciliation['mismatches']:
+        return
+    if reconciliation['computed_closing_balance'] == last:
+        summary['closing_balance'] = last
 
 
 def _canonical_summary(transactions, summary):
@@ -574,6 +640,12 @@ def _page_modes(file_path):
             body_raster = _statement_body_has_raster(page, images) if images else False
             scanned = ((not text and bool(page.get_contents()))
                        or (bool(images) and (len(text) < 80 or body_raster is not False)))
+            if scanned and not text and page.rect.width * page.rect.height <= 4_000_000:
+                # Content streams may paint nothing. Only an entirely white render
+                # is empty; visible raster/vector evidence still requires review.
+                rendered = page.get_pixmap(colorspace=fitz.csGRAY, alpha=False)
+                if rendered.is_unicolor and rendered.pixel(0, 0) == (255,):
+                    scanned = False
             modes.append('ocr' if scanned else 'text' if text else 'empty')
         return modes
 
@@ -669,7 +741,7 @@ def _statement_body_has_raster(page, images):
                     and re.search(r'www\..*\b(?:dial|call|toll.free)\b', ' '.join(w['text'] for w in line), re.I)]
     body_bottom = min(footer_tops, default=page.rect.height)
     body = fitz.Rect(0, body_top, page.rect.width, max(body_top, body_bottom))
-    native_financial = any(parse_date(w['text']) for w in words) and any(parse_money(w['text']) is not None for w in words)
+    native_financial = any(row_has_date(line) for line in lines(words)) and any(parse_money(w['text']) is not None for w in words)
     display = None
     for image in images:
         bounds = fitz.Rect(image['bbox'])
@@ -732,6 +804,12 @@ def _page_layouts(page, words, strategy, scanned, library_config=None):
         layouts, tables = _table_layouts(page, library_config["table_settings"])
         for layout in layouts:
             layout["borderless"] = library_config["row_boundaries"] == "date_anchors"
+        if not layouts and words:
+            # Cramped headings can be sliced mid-word by the table finder
+            # ("Withdraw | al Amt."). Rebuild the header from word geometry.
+            inferred = _header_layout(words, page.width)
+            if inferred:
+                layouts = [inferred]
         return layouts, tables
     if scanned:
         layout = _header_layout(words, page.width)
@@ -776,7 +854,7 @@ def _financial_line(line, layout):
     columns = layout.get('columns', {})
     if 'date' not in columns:
         return False
-    if not any(_inside(word, columns['date']) and parse_date(word['text']) for word in line):
+    if not row_has_date([word for word in line if _inside(word, columns['date'])]):
         return False
     financial = [name for name in _FINANCIAL if name in columns]
     return sum(_safe_parse_money(word['text']) is not None
@@ -795,7 +873,7 @@ def _external_financial_header(line):
 
 def _external_financial_row(line):
     """Recognize a transaction-shaped orphan independently of selected boxes."""
-    has_date = any(parse_date(word['text']) for word in line)
+    has_date = row_has_date(line)
     money_count = sum(_safe_parse_money(word['text']) is not None for word in line)
     return has_date and money_count >= 2
 
@@ -863,13 +941,13 @@ def _preflight_scope_issues(file_path):
     return sorted(set(issues))
 
 
-def extract_local_statement(file_path, *, allow_ocr=False, debug=False,
+def _extract_local_statement_impl(file_path, *, allow_ocr=False, debug=False,
                             strategy='existing', trace_dir=None, hints=None, library_config=None):
     from accounting.statement_metadata import extract_metadata
 
     if library_config is not None:
         from accounting.statement_config import LibraryConfig
-        if strategy != 'existing' or allow_ocr or hints is not None:
+        if strategy != 'existing' or hints is not None:
             raise ValueError('invalid_library_config_reader')
         library_config = LibraryConfig.model_validate(library_config).model_dump()
 
@@ -896,17 +974,10 @@ def extract_local_statement(file_path, *, allow_ocr=False, debug=False,
             return {'accepted': False, 'unsupported': True, 'strategy': strategy,
                     'reasons': scope_issues, 'page_count': len(page_modes),
                     'ocr_page_count': 0, 'pages': pages}
-        pages = [{'page': n + 1, 'method': mode, 'rows': 0,
-                  'issues': ['needs_ocr'] if mode == 'ocr' else []}
-                 for n, mode in enumerate(page_modes)]
-        for item in pages:
-            _write_page_trace(trace_dir, item['page'], {
-                'page': item['page'], 'width': 0, 'height': 0, 'words': [],
-                'events': [], 'issues': item['issues'], 'status': 'skipped'})
-        return {'accepted': False, 'strategy': strategy, 'reasons': ['needs_ocr'], 'page_count': len(page_modes), 'ocr_page_count': 0,
-                'pages': pages}
     rows, metadata_pages, page_reports, reasons = [], [], [], []
+    printed_totals = []
     read_pages = 0
+    ocr_clock = None
     previous = None
     ocr_count = 0
     trace = [] if debug else None
@@ -958,22 +1029,52 @@ def extract_local_statement(file_path, *, allow_ocr=False, debug=False,
                 words = [] if scanned else _pymupdf_words(pymupdf_document[index], index + 1)
             else:
                 words = page.extract_words()
-            if page_modes[index] == 'text' and not words:
+            if page_modes[index] == 'text' and not words and not allow_ocr:
                 reasons.append('unusable_text_layer')
                 _write_page_trace(trace_dir, index + 1, {
                     'page': index + 1, 'width': _display_size(page)[0], 'height': _display_size(page)[1],
                     'words': [], 'events': [], 'issues': ['unusable_text_layer'], 'status': 'failed'})
                 break
-            if scanned:
+            sparse = sum(len(word.get('text') or '') for word in words) < 40
+            if scanned or (allow_ocr and sparse):
                 if not allow_ocr:
-                    reasons.append('ocr_disabled')
-                    break
-                from accounting.local_ocr import ocr_words
-                ocr = ocr_words(file_path, index)
+                    reasons.append('needs_ocr')
+                    page_reports.append({'page':index + 1, 'method':'ocr', 'rows':0, 'issues':['needs_ocr']})
+                    _write_page_trace(trace_dir, index + 1, {'page':index + 1, 'words':[], 'events':[],
+                        'issues':['needs_ocr'], 'status':'blocked'})
+                    previous = None
+                    page.close()
+                    original_page.close()
+                    continue
+                from time import monotonic
+                from settings import get_settings
+                from accounting.local_ocr import LocalOCRError, ocr_words
+                limits = get_settings()
+                if ocr_count >= limits.BANK_OCR_MAX_PAGES:
+                    reasons.append('ocr_page_budget')
+                    page_reports.append({'page': index + 1, 'method': 'ocr', 'rows': 0, 'issues': ['ocr_page_budget']})
+                    page.close(); original_page.close()
+                    continue
+                if ocr_clock is None:
+                    ocr_clock = monotonic()
+                if monotonic() - ocr_clock > limits.BANK_OCR_MAX_SECONDS:
+                    reasons.append('ocr_time_budget')
+                    page_reports.append({'page': index + 1, 'method': 'ocr', 'rows': 0, 'issues': ['ocr_time_budget']})
+                    page.close(); original_page.close()
+                    continue
+                try:
+                    ocr = ocr_words(file_path, index)
+                except LocalOCRError:
+                    reasons.append('ocr_failed')
+                    page_reports.append({'page': index + 1, 'method': 'ocr', 'rows': 0, 'issues': ['ocr_failed']})
+                    page.close(); original_page.close()
+                    continue
                 words = ocr['words']
                 ocr_count += 1
+                scanned = True
                 if not words:
-                    issue = 'ocr_unusable_text'
+                    issue = 'ocr_failed'
+                    reasons.append('ocr_unusable_text')
                     reasons.append(issue)
                     page_reports.append({'page': index + 1, 'method': 'ocr', 'rows': 0, 'issues': [issue]})
                     if trace is not None and trace_dir:
@@ -1064,11 +1165,13 @@ def extract_local_statement(file_path, *, allow_ocr=False, debug=False,
                     period = period if all(period) else None
                     page_rows, issues, prefix = _read_rows(page, row_words, layout, index + 1, scanned,
                                                            prior_rows=rows, period=period, trace=page_trace,
-                                                           row_offset=len(rows))
+                                                           row_offset=len(rows), printed_out=printed_totals)
                     selected_row_bottom = max(selected_row_bottom,
                                               max((fragment.get('tail_bottom', 0) for fragment in page_rows), default=0))
                     if prefix:
-                        merged = _merge_prefix(rows[-1] if rows else None, prefix, page, layout, index + 1)
+                        next_top = min((w['top'] for values in (page_rows[0]['cells'].values() if page_rows else ())
+                                        for w in values), default=None)
+                        merged = _merge_prefix(rows[-1] if rows else None, prefix, page, layout, index + 1, next_top)
                         if not merged:
                             issues.append('unowned_continuation_text')
                         if page_trace is not None:
@@ -1167,11 +1270,28 @@ def extract_local_statement(file_path, *, allow_ocr=False, debug=False,
                 # A non-table page is accepted only if it is an explicit summary,
                 # disclosure or empty page without transaction-like date/money lines.
                 text = re.sub(r'\s+', '', _text(words).lower())
-                financial_lines = [line for line in lines(words) if any(parse_date(w['text']) for w in line) and sum(parse_money(w['text']) is not None for w in line) >= 2]
+                financial_lines = [line for line in lines(words) if row_has_date(line) and sum(parse_money(w['text']) is not None for w in line) >= 2]
                 safe = not words or (not financial_lines and bool(re.search(r'statementsummary|disclaimer|importantinformation|abbreviations|endofstatement|transactionsummary|legendsfortransactions|transactioncodesinyouraccountstatement', text)))
+                prose = False
+                if not safe and words and not financial_lines:
+                    # Cover/promo/nominee prose: no date tokens and no decimal or
+                    # currency amounts anywhere, so it cannot hide transactions.
+                    page_text = _text(words)
+                    prose = (not DATE_TOKEN.search(page_text)
+                             and not re.search(r'\d[\d,]*\.\d{2}\b|₹|\bINR\b|\bRs\.?\s*\d', page_text, re.I)
+                             and sum(bool(re.fullmatch(r'[A-Za-z][A-Za-z\'&-]*[.,:;!?]?', w['text'])) for w in words) >= max(20, int(0.8 * len(words))))
+                    safe = prose
+                if not safe and words and not financial_lines:
+                    # Cover/summary page: every amount sits on a labelled summary line
+                    # (opening/closing balance, totals) and no line pairs a date with money.
+                    money_lines = [line for line in lines(words) if any(re.search(r'\d[\d,]*\.\d{2}\b', w['text']) for w in line)]
+                    summary_label = re.compile(r'opening|closing|balance|total|debits?|credits?|withdrawals?|deposits?|count', re.I)
+                    if money_lines and all(summary_label.search(_text(line)) and not row_has_date(line) for line in money_lines):
+                        safe = True
                 if not safe:
                     reasons.append('unrecognized_page')
-                page_reports.append({'page': index + 1, 'method': 'ocr' if scanned else 'text', 'rows': 0, 'issues': [] if safe else ['unrecognized_page']})
+                page_reports.append({'page': index + 1, 'method': 'ocr' if scanned else 'text', 'rows': 0, 'issues': [] if safe else ['unrecognized_page'],
+                                     **({'non_statement_page': True} if prose else {})})
                 if page_trace is not None and not safe:
                     page_trace.append({'page': index + 1, 'kind': 'unresolved', 'classification': 'page',
                                        'reasons': ['unrecognized_page'], 'rect': _rect(words, page, index + 1)})
@@ -1196,10 +1316,12 @@ def extract_local_statement(file_path, *, allow_ocr=False, debug=False,
                 'issues': ['skipped_after_early_failure'], 'status': 'skipped'})
     fragments = rows
     rows = []
+    unresolved_regions = []
     for fragment in fragments:
         row, issue = _finish_fragment(fragment)
         if issue:
             reasons.append(issue)
+            unresolved_regions.append({'reason':issue, 'source_rects':fragment.get('source_rects', [])})
         else:
             rows.append(row)
     meta = extract_metadata(metadata_pages)
@@ -1211,8 +1333,14 @@ def extract_local_statement(file_path, *, allow_ocr=False, debug=False,
         except ValueError as exc:
             reasons.append(str(exc))
     summary = meta.pop('summary', {})
+    for printed in printed_totals:
+        for field, value in printed.items():
+            if summary.get(field) is None:
+                summary[field] = value
     summary_evidence, summary_errors = _resolve_summary_candidates(rows, summary, meta.pop('summary_candidates', {}))
     reasons.extend(summary_errors)
+    if not summary_errors:
+        _supply_safe_closing(rows, summary)
     if meta.pop('unresolved_summary', False):
         reasons.append('unresolved_printed_summary')
     if any(row.get('source_reversal') for row in rows):
@@ -1241,6 +1369,12 @@ def extract_local_statement(file_path, *, allow_ocr=False, debug=False,
         rows.reverse()
         checks = []
         order = 'reversed_physical'
+    if checks and rows:
+        normalized = _per_page_order(rows, summary)
+        if normalized is not None:
+            rows[:] = normalized
+            checks = []
+            order = 'per_page_normalized'
     reasons.extend(checks)
     if not rows:
         reasons.append('no_transactions')
@@ -1256,12 +1390,60 @@ def extract_local_statement(file_path, *, allow_ocr=False, debug=False,
         reasons.append('no_transactions')
     missing_metadata = [field for field in ('bank_name',) if not meta.get(field)]
     return {'accepted': not reasons, 'unsupported': any(r.startswith('unsupported_') for r in reasons),
-            'strategy': strategy,
+            'strategy': strategy, 'unresolved_regions':unresolved_regions,
             'reasons': sorted(set(reasons)), 'transactions': rows,
             **({'source_activities': activities} if activities else {}),
             **({'trace': trace} if debug else {}),
             'meta': meta, 'summary': summary, 'diagnostics': {'transaction_order': order}, 'summary_evidence': summary_evidence, 'missing_metadata': missing_metadata,
             'page_count': page_count, 'ocr_page_count': ocr_count, 'pages': page_reports}
+
+
+def extract_local_statement(file_path, *args, **kwargs):
+    """Read a statement with one document-wide numeric date order (DD/MM unless MM/DD is proven)."""
+    from accounting.statement_fields import date_order, detect_day_first_pdf
+    with date_order(detect_day_first_pdf(file_path)):
+        return _extract_local_statement_impl(file_path, *args, **kwargs)
+
+
+def _page_chain(group):
+    """True/False when a page's own running balances prove/refute this order; None if unknown."""
+    if len(group) < 2 or any(row.get('balance') is None or row.get('source_reversal') for row in group):
+        return None
+    for previous, row in zip(group, group[1:]):
+        delta = row['amount'] if row['direction'] == 'Deposit' else -row['amount']
+        if previous['balance'] + delta != row['balance']:
+            return False
+    return True
+
+
+def _per_page_order(rows, summary):
+    """Normalise statements whose pages disagree on newest-first/oldest-first order.
+
+    Each page is oriented by its own running-balance chain; the whole result must
+    still pass the zero-tolerance summary/balance checks or it is discarded.
+    """
+    pages = []
+    for row in rows:
+        if not pages or pages[-1][0] != row.get('page_number'):
+            pages.append((row.get('page_number'), []))
+        pages[-1][1].append(row)
+    if len(pages) < 2:
+        return None
+    oriented, changed = [], False
+    for _, group in pages:
+        forward, backward = _page_chain(group), _page_chain(group[::-1])
+        if backward and not forward:
+            oriented.append(group[::-1])
+            changed = True
+        else:
+            oriented.append(group)
+    if not changed:
+        return None
+    for sequence in (oriented, oriented[::-1]):
+        candidate = [row for group in sequence for row in group]
+        if not _summary_checks(candidate, summary):
+            return candidate
+    return None
 
 
 def main():

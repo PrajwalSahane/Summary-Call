@@ -66,6 +66,8 @@ async def billing_db(monkeypatch):
         async with pool.acquire() as conn:
             await conn.execute("INSERT INTO firms(id,name,invite_code) VALUES(7,'Billing QA','BILLINGQA'),(8,'Other','OTHERQA')")
             await conn.execute("INSERT INTO users(id,first_name,last_name,email,password,role,firm_id) VALUES(11,'QA','Owner','billing@example.test','','admin',7),(12,'QA','Other','other@example.test','','admin',8)")
+            await conn.execute("UPDATE users SET email_verified_at=NOW()")
+            await conn.execute("INSERT INTO auth_sessions(id,user_id,version,expires_at) VALUES('00000000-0000-0000-0000-000000000011',11,0,NOW()+INTERVAL '1 day'),('00000000-0000-0000-0000-000000000012',12,0,NOW()+INTERVAL '1 day')")
             await conn.execute("INSERT INTO companies(id,name,firm_id) VALUES(10,'QA',7),(20,'Other',8)")
         yield SimpleNamespace(pool=pool, database=database, service=service)
     finally:

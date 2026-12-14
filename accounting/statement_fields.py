@@ -1,5 +1,7 @@
 """Strict source-field parsing shared by local statement readers."""
+import contextvars
 import re
+from contextlib import contextmanager
 from datetime import date as _date
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -14,8 +16,8 @@ _DATE_CORE = (
     r"(?:"
     r"\d{4}[/.-]\d{1,2}[/.-]\d{1,2}"
     r"|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}"
-    rf"|\d{{1,2}}[ /.\-]+{_MONTH_TOKEN}[ /.\-]+\d{{2,4}}"
-    rf"|{_MONTH_TOKEN}[ /.\-]+\d{{1,2}}[ /.\-]+\d{{2,4}}"
+    rf"|\d{{1,2}}(?:st|nd|rd|th)?[ /.\-]+{_MONTH_TOKEN}[ /.\-,]+\d{{2,4}}"
+    rf"|{_MONTH_TOKEN}[ /.\-]+\d{{1,2}}(?:st|nd|rd|th)?,?[ /.\-]+\d{{2,4}}"
     r")"
 )
 _DATE_TIME = r"(?:[ T]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)?"
@@ -26,7 +28,7 @@ DATE_TOKEN = re.compile(rf"(?<![\w]){_DATE_CORE}{_DATE_TIME}(?![\w])", re.I)
 _NUMBER = r"(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:,\d{2})+,\d{3})"
 MONEY_TOKEN = re.compile(
     rf"(?<![\w.])(?:[+\-−﹣－]?(?:₹|INR|RS\.?)?\s*{_NUMBER}(?:\.\d{{1,2}})?"
-    rf"|{_NUMBER}(?:\.\d{{1,2}})?[+\-−﹣－]?)(?:\s*(?:CR|DR)\.?)?(?![\w.])",
+    rf"|{_NUMBER}(?:\.\d{{1,2}})?[+\-−﹣－]?)(?:\s*(?:CR|DR)\.?|\s*\((?:CR|DR)\.?\))?(?![\w.])",
     re.I,
 )
 
@@ -58,8 +60,52 @@ def _date_value(day, month, year):
         return None
 
 
+# Document-level numeric date order. Day-first is the default; month-first is
+# only selected when a whole document/column proves it (see detect_day_first).
+_DAY_FIRST = contextvars.ContextVar('statement_day_first', default=True)
+_NUMERIC_DATE = re.compile(r"(?<![\w/.-])(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})(?![\w/.-])")
+
+
+@contextmanager
+def date_order(day_first):
+    token = _DAY_FIRST.set(bool(day_first))
+    try:
+        yield
+    finally:
+        _DAY_FIRST.reset(token)
+
+
+def detect_day_first(texts):
+    """True unless numeric dates consistently prove MM/DD order.
+
+    Month-first is chosen only when some date has second component > 12 with
+    first <= 12 and no date has first component > 12. Conflicting evidence keeps
+    the strict day-first default, so impossible dates stay unparsed and blocked.
+    """
+    first_big = second_big = False
+    for text in texts:
+        for match in _NUMERIC_DATE.finditer(str(text or '')):
+            first, second = int(match.group(1)), int(match.group(3))
+            if first > 12:
+                first_big = True
+            if second > 12 and first <= 12:
+                second_big = True
+    return not (second_big and not first_big)
+
+
+def detect_day_first_pdf(file_path):
+    try:
+        import fitz
+        with fitz.open(file_path) as document:
+            return detect_day_first(page.get_text() for page in document)
+    except Exception:
+        return True
+
+
 def _parse_date_parts(text, *, day_first):
-    text = re.sub(r"\s*([/.-])\s*", r"\1", text.strip())
+    text = re.sub(r"(?<=\d)(?:st|nd|rd|th)\b", "", text.strip(), flags=re.I)
+    text = re.sub(r"\s*,\s*", " ", text).strip()
+    text = re.sub(r"\s*([/.-])\s*", r"\1", text)
     numeric = re.fullmatch(r"(\d{1,4})([/.-])(\d{1,2})\2(\d{1,4})", text)
     if numeric:
         first, _, second, third = numeric.groups()
@@ -145,8 +191,10 @@ def _period_dates(period, *, day_first):
     return start, end
 
 
-def parse_date(value, *, period=None, day_first=True):
+def parse_date(value, *, period=None, day_first=None):
     """Return a canonical DD/MM/YYYY date, or None for uncertain source text."""
+    if day_first is None:
+        day_first = _DAY_FIRST.get()
     if isinstance(value, datetime):
         result = value.date()
     elif isinstance(value, _date):
@@ -194,10 +242,11 @@ def parse_money(value, *, blank=None):
         return blank
     text = text.replace("−", "-").replace("﹣", "-").replace("－", "-")
 
-    suffix = re.search(r"\s*(CR|DR)\.?\s*$", text, re.I)
+    # "100.00 Dr", "100.00Cr.", and parenthesized "12,345.00(Dr)" direction suffixes.
+    suffix = re.search(r"\s*(?:\((CR|DR)\.?\)|(CR|DR)\.?)\s*$", text, re.I)
     marker = None
     if suffix:
-        marker = -1 if suffix.group(1).upper() == "DR" else 1
+        marker = -1 if (suffix.group(1) or suffix.group(2)).upper() == "DR" else 1
         text = text[:suffix.start()].rstrip()
     text = _strip_currency(text)
 
@@ -271,7 +320,7 @@ def parse_amount(value, direction=None, *, signed=False):
     if amount is None or amount == 0:
         return None
     text = str(value or "").strip().replace("−", "-").replace("﹣", "-").replace("－", "-")
-    marker = re.search(r"\s*(CR|DR)\.?\s*$", text, re.I)
+    marker = re.search(r"\s*(?:\((?:CR|DR)\.?\)|(?:CR|DR)\.?)\s*$", text, re.I)
     sign_proven = bool(marker or re.match(r"^[+(\-−﹣－]", text) or re.search(r"[+\-−﹣－]\s*$", text) or text.startswith("("))
     sign_direction = "Withdrawal" if amount < 0 else "Deposit"
     if explicit_direction:
@@ -297,3 +346,17 @@ def lines(words):
                 continue
         grouped.append([word])
     return [sorted(row, key=lambda w: w['x0']) for row in grouped]
+
+
+def row_has_date(row, *, max_gap=12):
+    """True when a line holds a date, including one split across adjacent words
+    ("Apr", "1,", "2026" / "1", "Apr", "2026" / "1st", "Apr", "2026")."""
+    if any(parse_date(w['text']) for w in row):
+        return True
+    ordered = sorted(row, key=lambda w: w['x0'])
+    for size in (2, 3):
+        for i in range(len(ordered) - size + 1):
+            window = ordered[i:i + size]
+            if all(b['x0'] - a['x1'] <= max_gap for a, b in zip(window, window[1:])) and parse_date(' '.join(w['text'] for w in window)):
+                return True
+    return False

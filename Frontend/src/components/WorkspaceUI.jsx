@@ -88,7 +88,7 @@ const statuses = {
     uncertain: ['Check Tally first', 'warning', LockKeyhole],
     failed: ['Failed', 'danger', AlertCircle],
     matched: ['Matched', 'success', CheckCircle2],
-    mismatch: ['Difference', 'warning', AlertCircle],
+    mismatch: ['Needs review', 'warning', AlertCircle],
     ambiguous: ['Review match', 'warning', FileSearch],
     missing_in_books: ['Missing in books', 'danger', FileSearch],
     missing_in_bank: ['Missing in bank', 'warning', FileSearch],

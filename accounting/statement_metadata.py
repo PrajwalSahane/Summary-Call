@@ -164,6 +164,42 @@ def _ambiguous_integer(words, field, label_words):
     return {'raw': raw, 'parsed': parsed, 'unit': 'unknown'}
 
 
+TEXT_IDENTITY_FIELDS = ('account_holder', 'bank_name', 'branch')
+# Header labels that commonly share a line with the previous value, e.g.
+# "Account Holder: PRAJWAL TRADERS   Branch: PUNE CAMP".
+_ADJACENT_LABEL = re.compile(
+    r'\s*[|,;]?\s*\b(?:branch(?:\s+(?:name|code|address))?|ifsc(?:\s+code)?|micr(?:\s+code)?|'
+    r'account\s*(?:no|number|type)|a/?c\s*(?:no|number)?|acct\s*(?:no|number)|customer\s*(?:id|no)|cust\s*id|cif(?:\s*no)?|'
+    r'statement\s*(?:period|date|from)|period|currency|address|phone|mobile|email|nominee|ckyc|pan|gstin)\b\.?\s*[:\-]?.*$',
+    re.I)
+
+
+def clean_text_metadata(field, value):
+    """Trim same-line header labels swallowed into a text identity value."""
+    if field not in TEXT_IDENTITY_FIELDS or not isinstance(value, str):
+        return value
+    text = re.sub(r'\s+', ' ', value).strip()
+    for _ in range(3):
+        trimmed = _ADJACENT_LABEL.sub('', text).strip(' :-|,;')
+        if not trimmed or trimmed == text:
+            break
+        text = trimmed
+    return text or value
+
+
+def _same_text_identity(field, left, right):
+    def norm(v):
+        return re.sub(r'\blimited\b', 'ltd', ' '.join(_tokens(clean_text_metadata(field, v))))
+    a, b = norm(left), norm(right)
+    if a == b:
+        return True
+    if not a or not b:
+        return False
+    short, long_ = sorted((a.split(), b.split()), key=len)
+    # Containment on whole tokens, e.g. "PUNE CAMP" vs "PUNE CAMP BRANCH".
+    return len(short) >= 2 and any(long_[i:i + len(short)] == short for i in range(len(long_) - len(short) + 1))
+
+
 def record_metadata(result, field, value):
     """Native and guided labels share the same conflict rules."""
     if value in (None, '', []):
@@ -173,7 +209,11 @@ def record_metadata(result, field, value):
     def comparable(v):
         return re.sub(r'\s+', '', v) if field == 'account_number' else (re.sub(r'\blimited\b', 'ltd', ' '.join(_tokens(v))) if isinstance(v, str) else v)
     if existing in (None, ''):
-        target[field] = value
+        target[field] = clean_text_metadata(field, value)
+    elif field in TEXT_IDENTITY_FIELDS and isinstance(existing, str) and isinstance(value, str):
+        if not _same_text_identity(field, existing, value):
+            conflicts = {item['field'] for item in result.get('conflicts', [])}
+            result['conflicts'] = [{'field': key} for key in sorted(conflicts | {field})]
     elif comparable(existing) != comparable(value):
         conflicts = {item['field'] for item in result.get('conflicts', [])}
         result['conflicts'] = [{'field': key} for key in sorted(conflicts | {field})]

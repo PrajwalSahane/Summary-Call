@@ -105,6 +105,18 @@ def public_record(record):
             'reasons': record.get('reasons', [])}
 
 
+def log_record(record):
+    stage = public_record(record)
+    tokens = stage['tokens']
+    openrouter.logger.info(
+        'statement_model_usage phase=%s provider=%s model=%s cached=%s requests=%s '
+        'prompt_tokens=%s output_tokens=%s thinking_tokens=%s cost_usd=%s status=%s',
+        record.get('phase', 'guidance'), stage['provider'], stage['model'], record.get('cached', False),
+        stage['requests'], *(tokens[key] if tokens[key] is not None else 'unknown'
+                             for key in ('prompt', 'output', 'thinking')),
+        stage['cost_usd'] if stage['cost_usd'] is not None else 'unknown', stage['status'])
+
+
 async def assist_candidate(path, native, *, trace_root=None, on_attempt=None, inference_budget=90, worker_budget=60):
     if not eligible(native):
         return native

@@ -291,12 +291,10 @@ ${staticInner}
     // ── Optional ledger pre-creation ────────────────────────────────────────────
     // Tally rejects vouchers whose ledger doesn't exist. With autoCreate on, we
     // prepend a LEDGER master per unique safe-name with a sensible PARENT group.
-    // Tally treats Create as upsert-by-name — if the ledger already exists Tally
-    // reports it as a warning, not a hard error. Names colliding with Primary
-    // groups have already been renamed to "<name> A/c" via safeLedgerName().
+    // Only names absent from the freshly fetched company ledgers may be created.
     const ledgerMasters = []
     if (autoCreate && includeMasters) {
-        const seen = new Set()
+        const seen = new Set((opts.existingLedgers || []).map(item => String(item.name || item).trim().toLowerCase()))
         const pushLedger = (name, parent) => {
             if (!name) return
             const key = name.toLowerCase()
@@ -306,8 +304,6 @@ ${staticInner}
         <LEDGER NAME="${xmlEscAttr(name)}" ACTION="Create">
           <NAME>${xmlEsc(name)}</NAME>
           <PARENT>${xmlEsc(parent)}</PARENT>
-          <ISBILLWISEON>No</ISBILLWISEON>
-          <OPENINGBALANCE>0</OPENINGBALANCE>
         </LEDGER>
       </TALLYMESSAGE>`)
         }
@@ -334,4 +330,12 @@ ${dataBody}
   </BODY>
 </ENVELOPE>`
     return { xml, badDateRows }
+}
+
+
+export function blankBankDetails(row) {
+    const fields = []
+    if (!String(row.narration ?? '').trim()) fields.push('narration')
+    if (row.balance == null || String(row.balance).trim() === '') fields.push('running balance')
+    return fields
 }

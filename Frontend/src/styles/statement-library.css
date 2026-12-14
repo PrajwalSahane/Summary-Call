@@ -142,3 +142,6 @@
   .library-footnote { align-items: flex-start; justify-content: flex-start; font-size: var(--text-xs); margin: 16px 4px; }
   .library-footnote svg { margin-top: 2px; }
 }
+
+.library-results-heading { flex-wrap: wrap; gap: .75rem; }
+.library-delete-body ul { max-height: 35vh; overflow-y: auto; padding-left: 1.25rem; }

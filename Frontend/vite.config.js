@@ -1,7 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { normalizeBasePath } from './src/config.js'
+
+// Vite requires a trailing slash. The browser and the API use the path without one.
+const appBase = normalizeBasePath(process.env.VITE_BASE_PATH)
+const viteBase = appBase ? `${appBase}/` : '/'
 
 export default defineConfig({
+  base: viteBase,
   plugins: [react(), {
     name: 'require-page-default-export',
     generateBundle() {
@@ -18,9 +24,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': {
+      [`${appBase}/api`]: {
         target: 'http://localhost:8000',
         changeOrigin: true,
+        rewrite: (path) => path.replace(new RegExp(`^${appBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), '') || path,
       },
     }
   }

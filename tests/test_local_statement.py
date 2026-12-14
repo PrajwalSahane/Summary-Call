@@ -111,6 +111,39 @@ def test_truly_blank_page_does_not_require_ocr(tmp_path, monkeypatch):
     assert result['ocr_page_count'] == 0
 
 
+@pytest.mark.parametrize('blank_kind', ['drawing_stream', 'white_fill', 'white_image'])
+@pytest.mark.parametrize('position', [0, 1, 2])
+def test_visibly_blank_page_keeps_digital_rows_and_source_pages(tmp_path, monkeypatch, blank_kind, position):
+    from accounting import local_ocr
+    path = statement_pdf(tmp_path, second_page=True)
+    with fitz.open(path) as doc:
+        page = doc.new_page(pno=position, width=600, height=800)
+        if blank_kind == 'drawing_stream':
+            stream = doc.get_new_xref()
+            doc.update_object(stream, '<<>>')
+            doc.update_stream(stream, b'q 1 0 0 1 0 0 cm Q')
+            page.set_contents(stream)
+        elif blank_kind == 'white_fill':
+            page.draw_rect(page.rect, color=None, fill=(1, 1, 1))
+        else:
+            image = fitz.Pixmap(fitz.csGRAY, (0, 0, 8, 8), False)
+            image.clear_with(255)
+            page.insert_image(page.rect, pixmap=image)
+        doc.saveIncr()
+    def no_ocr(*args):
+        pytest.fail('A visibly blank page must not invoke OCR')
+    monkeypatch.setattr(local_ocr, 'ocr_words', no_ocr)
+    result = local.extract_local_statement(path, allow_ocr=False)
+    assert result['accepted'], result['reasons']
+    assert result['page_count'] == len(result['pages']) == 3
+    assert result['ocr_page_count'] == 0
+    assert [(row['amount'], row['balance'], row['page_number']) for row in result['transactions']] == [
+        (Decimal('100.00'), Decimal('900.00'), 1 + (position == 0)),
+        (Decimal('50.00'), Decimal('850.00'), 2 + (position < 2)),
+    ]
+    assert all(rect['page'] == row['page_number'] for row in result['transactions'] for rect in row['source_rects'])
+
+
 def test_unrecognized_vector_content_is_not_treated_as_a_blank_page(tmp_path):
     path = statement_pdf(tmp_path)
     with fitz.open(path) as doc:

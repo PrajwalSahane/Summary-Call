@@ -1,0 +1,1057 @@
+{
+  "schema_version": 2,
+  "evaluated_on": "2026-09-19",
+  "scope_definition": {
+    "main_documents": "600 generated + 3 boundaries + 408 pinned public + 10 authorized private = 1021",
+    "extra_documents": "newhdfc.pdf is reported separately and excluded from main totals"
+  },
+  "main_corpus": {
+    "documents": 1021,
+    "routes": {
+      "local": 489,
+      "ai": 487,
+      "reject": 45
+    },
+    "wrong_route_ids": [
+      "ayonpal-astra-premier-checking-jan-2026",
+      "ayonpal-meridian-salary-account-feb-2026",
+      "ayonpal-northstar-business-current-mar-2026"
+    ],
+    "incorrect_accepted_ids": [],
+    "accepted_unlabelled_ids": [
+      "doc01",
+      "doc02",
+      "doc03",
+      "doc04",
+      "doc05",
+      "doc07",
+      "doc10"
+    ],
+    "by_source": {
+      "agami": {
+        "documents": 400,
+        "routes": {
+          "ai": 400
+        },
+        "incorrect_accepted": 0
+      },
+      "ayonpal": {
+        "documents": 3,
+        "routes": {
+          "ai": 3
+        },
+        "incorrect_accepted": 0
+      },
+      "bankstatemently": {
+        "documents": 5,
+        "routes": {
+          "reject": 5
+        },
+        "incorrect_accepted": 0
+      },
+      "private": {
+        "documents": 10,
+        "routes": {
+          "local": 7,
+          "ai": 3
+        },
+        "incorrect_accepted": 0
+      },
+      "synthetic": {
+        "documents": 603,
+        "routes": {
+          "local": 482,
+          "ai": 81,
+          "reject": 40
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_family": {
+      "Agami_Type1": {
+        "documents": 200,
+        "routes": {
+          "ai": 200
+        },
+        "incorrect_accepted": 0
+      },
+      "Agami_Type2": {
+        "documents": 200,
+        "routes": {
+          "ai": 200
+        },
+        "incorrect_accepted": 0
+      },
+      "AyonPal_astra": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "AyonPal_meridian": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "AyonPal_northstar": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-001": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-002": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-003": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-004": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "Bankstatemently_bsb-005": {
+        "documents": 1,
+        "routes": {
+          "reject": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "ambiguous_sign": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "amount_drcr": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "balance_mismatch": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "blank_date_ditto": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "borderless": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "boundary": {
+        "documents": 2,
+        "routes": {
+          "local": 2
+        },
+        "incorrect_accepted": 0
+      },
+      "conflicting_metadata": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "continuation_only_page": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "credit_card": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "duplicate_glyphs": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "foreign_currency": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "header_only": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "invalid_money": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "lost_date": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "missing_account_metadata": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "missing_page": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "mixed": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "monthname_dates": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "multiaccount": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "multiline_narration_reference": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "multiple_date_columns": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "no_balances_equation": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "no_balances_totals": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "overdraft": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "page_totals_carryforward": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc01": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc02": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc03": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc04": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc05": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc06": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc07": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc08": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc09": {
+        "documents": 1,
+        "routes": {
+          "ai": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "private-doc10": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      },
+      "reordered_columns": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "repeated_header_footer": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "repeated_identical_transaction": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "reverse_order": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "rotated_page": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "ruled_debit_credit": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "same_day_transactions": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "signed_amount": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "sparse_balance_with_totals": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "split_date_tokens": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "split_transaction_pages": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "timestamps": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "unassigned_financial_value": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "unknown_prose_inside_body": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "vertical_offset_financial_cells": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "watermark": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "wide_margins": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "wrapped_headings": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "yearless_period": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_split": {
+      "baseline": {
+        "documents": 10,
+        "routes": {
+          "local": 7,
+          "ai": 3
+        },
+        "incorrect_accepted": 0
+      },
+      "dev": {
+        "documents": 800,
+        "routes": {
+          "local": 378,
+          "ai": 388,
+          "reject": 34
+        },
+        "incorrect_accepted": 0
+      },
+      "holdout": {
+        "documents": 211,
+        "routes": {
+          "local": 104,
+          "ai": 96,
+          "reject": 11
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "reasons": {
+      "ambiguous_financial_row": 190,
+      "running_balance_mismatch": 250,
+      "unassigned_financial_value": 120,
+      "unresolved_table_content": 110,
+      "unsupported_multiple_accounts": 20,
+      "conflicting_statement_metadata": 20,
+      "printed_page_sequence_mismatch": 10,
+      "unsupported_currency": 15,
+      "unsupported_credit_card": 11,
+      "missing_account_number": 10,
+      "needs_ocr": 207,
+      "no_transactions": 200,
+      "printed_summary_mismatch": 200,
+      "unowned_continuation_text": 100,
+      "unresolved_diagonal_text": 200,
+      "unrecognized_page": 100
+    },
+    "attempts": {
+      "by_status": {
+        "accepted": 489,
+        "rejected": 1372,
+        "skipped": 2223
+      },
+      "by_strategy_status": {
+        "existing:accepted": 489,
+        "existing:rejected": 532,
+        "header-geometry:rejected": 280,
+        "header-geometry:skipped": 741,
+        "pymupdf:rejected": 280,
+        "pymupdf:skipped": 741,
+        "text-tables:rejected": 280,
+        "text-tables:skipped": 741
+      },
+      "selected_strategy": {
+        "existing": 489,
+        "none": 532
+      }
+    },
+    "private_financial_agreement_unverified": true
+  },
+  "extra_documents": {
+    "documents": 1,
+    "routes": {
+      "local": 1
+    },
+    "wrong_route_ids": [],
+    "incorrect_accepted_ids": [],
+    "accepted_unlabelled_ids": [
+      "newhdfc"
+    ],
+    "by_source": {
+      "private": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_family": {
+      "private-newhdfc": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_split": {
+      "baseline": {
+        "documents": 1,
+        "routes": {
+          "local": 1
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "reasons": {},
+    "attempts": {
+      "by_status": {
+        "accepted": 1,
+        "skipped": 3
+      },
+      "by_strategy_status": {
+        "existing:accepted": 1,
+        "header-geometry:skipped": 1,
+        "pymupdf:skipped": 1,
+        "text-tables:skipped": 1
+      },
+      "selected_strategy": {
+        "existing": 1
+      }
+    },
+    "financial_accuracy_unverified": true
+  },
+  "source_acquisition": {
+    "public_records": 408,
+    "public_missing": 0,
+    "cache_bytes": 1439913769,
+    "cache_root": "/tmp/accounting-statement-corpus",
+    "pinned_revisions": {
+      "agami": "e921370fcd61cdeeb25a55fa34e476dfabf18be8",
+      "ayonpal": "c781b5fd41126dedc124dd9e5bc80016038bea5b",
+      "bankstatemently": "dd6803b3e9e4d827a54ebbdbb3bee801dade5547"
+    }
+  },
+  "baseline_generated": {
+    "documents": 600,
+    "routes": {
+      "local": 480,
+      "ai": 80,
+      "reject": 40
+    },
+    "wrong_route_ids": [],
+    "incorrect_accepted_ids": [],
+    "accepted_unlabelled_ids": [],
+    "by_source": {
+      "synthetic": {
+        "documents": 600,
+        "routes": {
+          "local": 480,
+          "ai": 80,
+          "reject": 40
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_family": {
+      "ambiguous_sign": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "amount_drcr": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "balance_mismatch": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "blank_date_ditto": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "borderless": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "conflicting_metadata": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "continuation_only_page": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "credit_card": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "duplicate_glyphs": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "foreign_currency": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "header_only": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "invalid_money": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "lost_date": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "missing_account_metadata": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "missing_page": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "monthname_dates": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "multiaccount": {
+        "documents": 10,
+        "routes": {
+          "reject": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "multiline_narration_reference": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "multiple_date_columns": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "no_balances_equation": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "no_balances_totals": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "overdraft": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "page_totals_carryforward": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "reordered_columns": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "repeated_header_footer": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "repeated_identical_transaction": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "reverse_order": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "rotated_page": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "ruled_debit_credit": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "same_day_transactions": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "signed_amount": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "sparse_balance_with_totals": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "split_date_tokens": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "split_transaction_pages": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "timestamps": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "unassigned_financial_value": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "unknown_prose_inside_body": {
+        "documents": 10,
+        "routes": {
+          "ai": 10
+        },
+        "incorrect_accepted": 0
+      },
+      "vertical_offset_financial_cells": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "watermark": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "wide_margins": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "wrapped_headings": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      },
+      "yearless_period": {
+        "documents": 16,
+        "routes": {
+          "local": 16
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "by_split": {
+      "dev": {
+        "documents": 480,
+        "routes": {
+          "local": 378,
+          "ai": 68,
+          "reject": 34
+        },
+        "incorrect_accepted": 0
+      },
+      "holdout": {
+        "documents": 120,
+        "routes": {
+          "local": 102,
+          "ai": 12,
+          "reject": 6
+        },
+        "incorrect_accepted": 0
+      }
+    },
+    "reasons": {
+      "running_balance_mismatch": 50,
+      "unassigned_financial_value": 20,
+      "ambiguous_financial_row": 20,
+      "unresolved_table_content": 10,
+      "unsupported_multiple_accounts": 20,
+      "conflicting_statement_metadata": 20,
+      "printed_page_sequence_mismatch": 10,
+      "unsupported_currency": 10,
+      "unsupported_credit_card": 10,
+      "missing_account_number": 10
+    }
+  },
+  "performance": {
+    "baseline_medians_3_runs": {
+      "doc02": {
+        "elapsed_ms": 439.73,
+        "worker_rss_kb": 78668,
+        "rows": 12
+      },
+      "doc05": {
+        "elapsed_ms": 25875.49,
+        "worker_rss_kb": 135000,
+        "rows": 2226
+      },
+      "doc07": {
+        "elapsed_ms": 3059.93,
+        "worker_rss_kb": 82568,
+        "rows": 128
+      }
+    },
+    "current_medians_3_runs": {
+      "doc02": {
+        "elapsed_ms": 593.42,
+        "worker_rss_kb": 80408,
+        "rows": 12
+      },
+      "doc05": {
+        "elapsed_ms": 28462.71,
+        "worker_rss_kb": 136056,
+        "rows": 2226
+      },
+      "doc07": {
+        "elapsed_ms": 3288.38,
+        "worker_rss_kb": 83212,
+        "rows": 128
+      }
+    },
+    "extra_current_single_run": {
+      "newhdfc": {
+        "elapsed_ms": 18956.63,
+        "worker_rss_kb": 93420,
+        "rows": 767
+      }
+    },
+    "current_direct_existing_doc02": {
+      "elapsed_ms_runs": [
+        467.84,
+        474.03,
+        470.14
+      ],
+      "elapsed_ms_median": 470.14,
+      "note": "direct existing-reader worker; layered coordinator median includes recovery startup"
+    }
+  }
+}

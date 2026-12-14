@@ -18,7 +18,7 @@ from accounting.statement_recipes import ENGINE_VERSION, RecipeStore, bind_recip
 from settings import get_settings
 
 
-async def classify(store, evidence, packet, contract, phase, records):
+async def classify(store, evidence, packet, contract, phase, records, *, cache_tag=''):
     config = get_settings()
     model = config.OPENROUTER_MODEL if config.BANK_AI_PROVIDER == 'openrouter' else config.GEMINI_MODEL
     record = {'provider': config.BANK_AI_PROVIDER, 'model': model, 'prompt_version': ENGINE_VERSION,
@@ -34,8 +34,12 @@ async def classify(store, evidence, packet, contract, phase, records):
                 bound_evidence = evidence if phase == 'summary' else {**evidence, 'summaries': []}
                 bind_compact(bound_evidence, packet, response)
                 return response
+        from accounting.extraction_review import digest
+        from accounting.statement_guidance import SUMMARY_PROMPT, COMPACT_PROMPT
+        identity = digest([packet, contract.model_json_schema(), SUMMARY_PROMPT if phase == 'summary' else COMPACT_PROMPT])
         response = await store.call(evidence['source_sha256'],
-            f'{ENGINE_VERSION}:{config.BANK_AI_PROVIDER}:{model}:{phase}', generate, record)
+            f'{ENGINE_VERSION}:{config.BANK_AI_PROVIDER}:{model}:{phase}:{identity}:{cache_tag}', generate, record)
+        bind_compact(evidence if phase == 'summary' else {**evidence, 'summaries': []}, packet, response)
         record['status'] = 'complete'
         return contract.model_validate(response).model_dump()
     except asyncio.CancelledError:
@@ -46,6 +50,7 @@ async def classify(store, evidence, packet, contract, phase, records):
         raise
     finally:
         record['elapsed_seconds'] = round(time.monotonic() - started, 4)
+        layout_guidance.log_record(record)
 
 
 def attach_summary(candidate, hints):
@@ -100,8 +105,8 @@ def reason(exc, default):
     return value if isinstance(exc, ValueError) and value.replace('_', '').isascii() and value.replace('_', '').isalpha() else default
 
 
-def summary_fields(hints):
-    fields = {name: {'status': 'not_found', 'evidence': []} for name in (
+def summary_fields(hints, *, failed=False):
+    fields = {name: {'status': 'request_failed' if failed else 'ambiguous' if hints.get('uncertain_fields') else 'not_found', 'evidence': []} for name in (
         'account_number', 'account_holder', 'bank_name', 'branch', 'ifsc', 'currency',
         'statement_start_date', 'statement_end_date', 'opening_balance', 'closing_balance',
         'total_debits', 'total_credits', 'transaction_count', 'debit_count', 'credit_count')}

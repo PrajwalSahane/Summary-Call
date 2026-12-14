@@ -9,7 +9,7 @@ from accounting import extraction_diagnostics as diagnostics
 
 
 @pytest.mark.asyncio
-async def test_statement_diagnostics_deleted_only_after_authorized_success(monkeypatch):
+async def test_soft_deletion_retains_diagnostics_until_retention_cleanup(monkeypatch):
     monkeypatch.setattr(main, '_get_caller_info', AsyncMock(return_value={'firm_id': 7}))
     ownership = AsyncMock(side_effect=HTTPException(403, 'Other firm'))
     monkeypatch.setattr(main, '_require_statement_owned', ownership)
@@ -31,8 +31,8 @@ async def test_statement_diagnostics_deleted_only_after_authorized_success(monke
     cleanup.assert_not_called()
     delete.side_effect = None
     await main.remove_statement(1)
-    source.assert_awaited_with(1, 7)
-    cleanup.assert_called_once_with('billing-source.pdf')
+    source.assert_not_awaited()
+    cleanup.assert_not_called()
 
 
 @pytest.mark.asyncio

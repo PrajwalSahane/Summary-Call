@@ -24,13 +24,21 @@ export const DEFAULT_TALLY_BANK_LEDGER = 'Bank Account'
 export const DEFAULT_TALLY_BANK_PARENT = 'Bank Accounts'
 export const DEFAULT_TALLY_PARTY_PARENT = 'Sundry Creditors'
 
+function userKey(key) {
+    let user = {}
+    try { user = JSON.parse(localStorage.getItem('pvs_user') || '{}') } catch { /* signed-out state */ }
+    return `${key}:${user.firm_id || ''}:${user.id || ''}`
+}
+function companyKey(key) { return `${userKey(key)}:${localStorage.getItem(userKey(LS_TALLY_COMPANY)) || ''}` }
+function bankLedgerKey() { return companyKey(LS_BANK_LEDGER) }
+
 export function getTallyLedgerDefaults() {
     try {
-        const party = (localStorage.getItem(LS_PARTY_LEDGER) || DEFAULT_TALLY_PARTY_LEDGER).trim()
-        const bank = (localStorage.getItem(LS_BANK_LEDGER) || DEFAULT_TALLY_BANK_LEDGER).trim()
-        const bankParent = (localStorage.getItem(LS_BANK_PARENT) || DEFAULT_TALLY_BANK_PARENT).trim()
-        const partyParent = (localStorage.getItem(LS_PARTY_PARENT) || DEFAULT_TALLY_PARTY_PARENT).trim()
-        const autoCreate = localStorage.getItem(LS_AUTO_CREATE) !== 'false' // default ON
+        const party = (localStorage.getItem(companyKey(LS_PARTY_LEDGER)) || DEFAULT_TALLY_PARTY_LEDGER).trim()
+        const bank = (localStorage.getItem(bankLedgerKey()) || DEFAULT_TALLY_BANK_LEDGER).trim()
+        const bankParent = (localStorage.getItem(companyKey(LS_BANK_PARENT)) || DEFAULT_TALLY_BANK_PARENT).trim()
+        const partyParent = (localStorage.getItem(companyKey(LS_PARTY_PARENT)) || DEFAULT_TALLY_PARTY_PARENT).trim()
+        const autoCreate = localStorage.getItem(companyKey(LS_AUTO_CREATE)) !== 'false' // default ON
         return {
             partyLedger: party || DEFAULT_TALLY_PARTY_LEDGER,
             bankLedger: bank || DEFAULT_TALLY_BANK_LEDGER,
@@ -53,21 +61,21 @@ export function setTallyLedgerDefaults({ partyLedger, bankLedger, bankParent, pa
     try {
         if (partyLedger != null) {
             const p = String(partyLedger).trim()
-            localStorage.setItem(LS_PARTY_LEDGER, p || DEFAULT_TALLY_PARTY_LEDGER)
+            localStorage.setItem(companyKey(LS_PARTY_LEDGER), p || DEFAULT_TALLY_PARTY_LEDGER)
         }
         if (bankLedger != null) {
             const b = String(bankLedger).trim()
-            localStorage.setItem(LS_BANK_LEDGER, b || DEFAULT_TALLY_BANK_LEDGER)
+            localStorage.setItem(bankLedgerKey(), b || DEFAULT_TALLY_BANK_LEDGER)
         }
         if (bankParent != null) {
             const bp = String(bankParent).trim()
-            localStorage.setItem(LS_BANK_PARENT, bp || DEFAULT_TALLY_BANK_PARENT)
+            localStorage.setItem(companyKey(LS_BANK_PARENT), bp || DEFAULT_TALLY_BANK_PARENT)
         }
         if (partyParent != null) {
             const pp = String(partyParent).trim()
-            localStorage.setItem(LS_PARTY_PARENT, pp || DEFAULT_TALLY_PARTY_PARENT)
+            localStorage.setItem(companyKey(LS_PARTY_PARENT), pp || DEFAULT_TALLY_PARTY_PARENT)
         }
-        if (autoCreate != null) localStorage.setItem(LS_AUTO_CREATE, autoCreate ? 'true' : 'false')
+        if (autoCreate != null) localStorage.setItem(companyKey(LS_AUTO_CREATE), autoCreate ? 'true' : 'false')
     } catch { /* ignore */ }
 }
 
@@ -85,13 +93,13 @@ export const TALLY_PRIMARY_GROUPS = new Set([
 
 export function getTallyBridgeConfig() {
     try {
-        const rawCompany = localStorage.getItem(LS_TALLY_COMPANY)
+        const rawCompany = localStorage.getItem(userKey(LS_TALLY_COMPANY))
         // null = never configured → use default name. '' = user saved blank → import into open book only (no SVCURRENTCOMPANY).
         const tallyCompany = rawCompany === null ? DEFAULT_TALLY_COMPANY : rawCompany.trim()
         return {
-            bridgeBase: (localStorage.getItem(LS_BRIDGE) || DEFAULT_BRIDGE).replace(/\/$/, ''),
-            token: localStorage.getItem(LS_TOKEN) || '',
-            tallyUrl: (localStorage.getItem(LS_TALLY) || DEFAULT_TALLY).replace(/\/$/, ''),
+            bridgeBase: (localStorage.getItem(userKey(LS_BRIDGE)) || DEFAULT_BRIDGE).replace(/\/$/, ''),
+            token: localStorage.getItem(userKey(LS_TOKEN)) || '',
+            tallyUrl: (localStorage.getItem(userKey(LS_TALLY)) || DEFAULT_TALLY).replace(/\/$/, ''),
             tallyCompany,
         }
     } catch {
@@ -109,7 +117,7 @@ const LS_INCLUDE_SV_RANGE = 'pvs_tally_include_sv_range'
 export function getTallyImportXmlOptions() {
     try {
         // null (never set) → default ON; 'false' → user explicitly disabled.
-        return { includeSvRange: localStorage.getItem(LS_INCLUDE_SV_RANGE) !== 'false' }
+        return { includeSvRange: localStorage.getItem(companyKey(LS_INCLUDE_SV_RANGE)) !== 'false' }
     } catch {
         return { includeSvRange: true }
     }
@@ -118,19 +126,19 @@ export function getTallyImportXmlOptions() {
 export function setTallyImportXmlOptions({ includeSvRange }) {
     try {
         if (includeSvRange != null) {
-            localStorage.setItem(LS_INCLUDE_SV_RANGE, includeSvRange ? 'true' : 'false')
+            localStorage.setItem(companyKey(LS_INCLUDE_SV_RANGE), includeSvRange ? 'true' : 'false')
         }
     } catch { /* ignore */ }
 }
 
 export function setTallyBridgeConfig({ bridgeBase, token, tallyUrl, tallyCompany }) {
     try {
-        if (bridgeBase != null) localStorage.setItem(LS_BRIDGE, String(bridgeBase).trim().replace(/\/$/, '') || DEFAULT_BRIDGE)
-        if (token != null) localStorage.setItem(LS_TOKEN, String(token))
-        if (tallyUrl != null) localStorage.setItem(LS_TALLY, String(tallyUrl).trim().replace(/\/$/, '') || DEFAULT_TALLY)
+        if (bridgeBase != null) localStorage.setItem(userKey(LS_BRIDGE), String(bridgeBase).trim().replace(/\/$/, '') || DEFAULT_BRIDGE)
+        if (token != null) localStorage.setItem(userKey(LS_TOKEN), String(token))
+        if (tallyUrl != null) localStorage.setItem(userKey(LS_TALLY), String(tallyUrl).trim().replace(/\/$/, '') || DEFAULT_TALLY)
         if (tallyCompany != null) {
             // Store '' so getTallyBridgeConfig does not fall back to DEFAULT (open company + empty DESC only).
-            localStorage.setItem(LS_TALLY_COMPANY, String(tallyCompany).trim())
+            localStorage.setItem(userKey(LS_TALLY_COMPANY), String(tallyCompany).trim())
         }
     } catch { /* ignore */ }
 }
@@ -332,4 +340,25 @@ export async function tallyImportXmlViaBridge(xml, cfg = getTallyBridgeConfig(),
         message = `${message} — ${tail}`
     }
     return { ok, status: r.status, data, message }
+}
+
+export async function enrollBridge(token, cfg = getTallyBridgeConfig()) {
+    const r = await fetch(`${cfg.bridgeBase}/bridge/enroll`, { method: 'POST', headers: headers(cfg), body: JSON.stringify({ origin: window.location.origin, token, name: 'Windows bridge' }), signal: AbortSignal.timeout(30000) })
+    const data = await readJsonSafe(r)
+    if (!r.ok) throw new Error(formatDetail(data.detail) || 'Bridge enrollment failed')
+    return data
+}
+
+export async function postBankBatchViaBridge(token, cfg = getTallyBridgeConfig()) {
+    const r = await fetch(`${cfg.bridgeBase}/tally/posting/${encodeURIComponent(token)}`, { method: 'POST', headers: headers(cfg), signal: AbortSignal.timeout(160000) })
+    const data = await readJsonSafe(r)
+    if (!r.ok) throw new Error(formatDetail(data.detail) || 'Posting status is unavailable; entries remain locked')
+    return data
+}
+
+export async function fetchEnrolledBridge(cfg = getTallyBridgeConfig()) {
+    const response = await fetch(`${cfg.bridgeBase}/bridge/identity`, { headers: headers(cfg), signal: AbortSignal.timeout(10000) })
+    const data = await response.json()
+    if (!response.ok || data.protocol !== 2 || data.origin !== window.location.origin) throw new Error('Enroll the upgraded bridge with this application before posting.')
+    return data.bridge_id
 }

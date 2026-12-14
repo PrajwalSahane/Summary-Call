@@ -48,7 +48,7 @@ async def test_status_or_cleanup_failure_does_not_mask_original(monkeypatch, cap
         await processing.run(None, {'id': 'job', 'kind': 'bank'}, AsyncMock(side_effect=original))
     assert caught.value is original
     assert 'processing_failure_status_write_failed' in caplog.text
-    assert 'processing_source_cleanup_failed' in caplog.text
+    assert 'processing_source_cleanup_failed' not in caplog.text
     assert 'code=provider_rate_limited' in caplog.text
     assert 'private-' not in caplog.text
 
@@ -212,7 +212,10 @@ async def test_extract_cleanup_keeps_the_original_error(tmp_path, monkeypatch, c
     original = ValueError('private-financial-input')
     def fail_parser(*_):
         raise original
-    def fail_cleanup(*args, **kwargs):
+    unlink = Path.unlink
+    def fail_cleanup(path, *args, **kwargs):
+        if path.name.startswith('.admission-'):
+            return unlink(path, *args, **kwargs)
         raise OSError('private-source-name')
     monkeypatch.setattr(Path, 'unlink', fail_cleanup)
     with pytest.raises(ValueError) as caught:

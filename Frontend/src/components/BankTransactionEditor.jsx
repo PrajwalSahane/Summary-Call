@@ -2,7 +2,7 @@ import { useState } from 'react'
 import PropTypes from 'prop-types'
 import { CheckCircle2, FileText, LockKeyhole, Save, Trash2, X } from 'lucide-react'
 import { Modal, Notice, StatusBadge } from './WorkspaceUI'
-import { bankRowDirection, directionForVchType, parseTxDateToYYYYMMDD } from '../utils/bankStatement'
+import { blankBankDetails, bankRowDirection, directionForVchType, parseTxDateToYYYYMMDD } from '../utils/bankStatement'
 import { fmtINR } from '../utils'
 
 function dateValue(value) {
@@ -61,6 +61,10 @@ export default function BankTransactionEditor({
         setError('')
         try {
             const verified = event.nativeEvent.submitter?.value === 'verify'
+            const blanks = blankBankDetails(draft)
+            if (verified && blanks.length && !window.confirm(
+                `The ${blanks.join(' and ')} is blank. Have you checked the PDF and confirmed it can remain blank?`,
+            )) return
             await onSave(
                 row,
                 { ...draft, amount: draft.amount, balance: draft.balance === '' ? null : draft.balance },
@@ -88,6 +92,10 @@ export default function BankTransactionEditor({
     return (
         <Modal label={row._isNew ? 'Add transaction' : 'Transaction details'} className="bank-entry-dialog" busy={busy} onClose={close}>
             <form onSubmit={submit}>
+                {!locked && blankBankDetails(draft).length > 0 && <Notice>
+                    Please review the blank {blankBankDetails(draft).join(' and ')} against the PDF.
+                    Fill in available details, or confirm the fields can remain blank when verifying.
+                </Notice>}
                 <header className="dialog-header">
                     <div>
                         <p className="eyebrow">Bank statement</p>
@@ -128,8 +136,7 @@ export default function BankTransactionEditor({
                     )}
                     {row.math_mismatch_flag === 1 && (
                         <Notice tone="error">
-                            The running balance does not match. Correct the amount or balance and save before
-                            verification.
+                            Check this entry against the statement, save any corrections, then recheck the balances.
                         </Notice>
                     )}
                     <div className="bank-source-strip">
@@ -243,7 +250,7 @@ export default function BankTransactionEditor({
                     </fieldset>
                     {row.math_corrected === 1 && (
                         <p className="bank-correction-note">
-                            Extraction correction: {fmtINR(row.original_amount)} → {fmtINR(row.amount)}. Check
+                            Amount updated: {fmtINR(row.original_amount)} → {fmtINR(row.amount)}. Check
                             against the source statement.
                         </p>
                     )}

@@ -108,25 +108,26 @@ def verify_password(stored: Optional[str], plain: str) -> tuple[bool, Optional[s
 
 # ── Session tokens ────────────────────────────────────────────────────────────
 
-def _create_token(user_id: int, email: str, token_type: str, ttl: int, session_version: int = 0) -> str:
+def _create_token(user_id: int, email: str, token_type: str, ttl: int, session_version: int = 0, session_id: str | None = None) -> str:
     now = int(time.time())
     payload = {
         "sub": str(int(user_id)),
         "email": email or "",
         "type": token_type,
         "version": session_version,
+        "sid": session_id,
         "iat": now,
         "exp": now + ttl,
     }
     return jwt.encode(payload, _secret(), algorithm=_JWT_ALGORITHM)
 
 
-def create_access_token(user_id: int, email: str, session_version: int = 0) -> str:
-    return _create_token(user_id, email, _TOKEN_TYPE_ACCESS, _ACCESS_TTL_SECONDS, session_version)
+def create_access_token(user_id: int, email: str, session_version: int = 0, session_id: str | None = None) -> str:
+    return _create_token(user_id, email, _TOKEN_TYPE_ACCESS, _ACCESS_TTL_SECONDS, session_version, session_id)
 
 
-def create_refresh_token(user_id: int, email: str, session_version: int = 0) -> str:
-    return _create_token(user_id, email, _TOKEN_TYPE_REFRESH, _REFRESH_TTL_SECONDS, session_version)
+def create_refresh_token(user_id: int, email: str, session_version: int = 0, session_id: str | None = None) -> str:
+    return _create_token(user_id, email, _TOKEN_TYPE_REFRESH, _REFRESH_TTL_SECONDS, session_version, session_id)
 
 
 def _decode(token: str, expected_type: str) -> Optional[dict]:
@@ -144,7 +145,7 @@ def _decode(token: str, expected_type: str) -> Optional[dict]:
     version = payload.get('version', 0)
     if type(version) is not int or version < 0:
         return None
-    return {"user_id": int(sub), "email": payload.get("email") or "", "session_version": version}
+    return {"user_id": int(sub), "email": payload.get("email") or "", "session_version": version, "session_id": payload.get("sid")}
 
 
 def decode_access_token(token: str) -> Optional[dict]:

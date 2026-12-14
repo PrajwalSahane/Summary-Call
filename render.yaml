@@ -5,6 +5,7 @@ services:
   - type: web
     name: godvalley
     runtime: python
+    numInstances: 1
     # Source PDFs must survive restarts/deploys. Provision only after reviewing disk cost.
     plan: starter
     disk:
@@ -15,7 +16,7 @@ services:
     branch: main
     buildCommand: bash scripts/render-build.sh
     startCommand: uv run --no-sync uvicorn main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /api/health
+    healthCheckPath: /api/ready
     envVars:
       - key: APP_ENV
         value: production
@@ -23,8 +24,10 @@ services:
         value: "3.13.15"
       - key: NODE_VERSION
         value: "24.20.0"
-      - key: PDF_TEXT_EXTRACTION
-        value: mistral
+      - key: APP_INSTANCES
+        value: "1"
+      - key: WEB_CONCURRENCY
+        value: "1"
       - key: DOCS_DIR
         value: /var/data/bank-evidence
       - key: BILLING_CHECKOUT_ENABLED
@@ -48,9 +51,21 @@ services:
         sync: false
       - key: VITE_GOOGLE_CLIENT_ID
         sync: false
-      - key: GOOGLE_API_KEY
+      - key: OPENROUTER_API_KEY
         sync: false
-      - key: GEMINI_MODEL
+      - key: OPENROUTER_MODEL
         sync: false
-      - key: MISTRAL_API_KEY
+      - key: APP_PUBLIC_URL
+        value: https://godvalley.ai
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: '587'
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: OPERATIONS_EMAIL
         sync: false

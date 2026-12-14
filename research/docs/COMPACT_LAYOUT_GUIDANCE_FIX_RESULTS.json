@@ -1,0 +1,150 @@
+{
+  "prompt_version": "compact-structure-v4",
+  "live_verification": {
+    "mode": "live_guidance_stage",
+    "documents": 39,
+    "valid_documents": 20,
+    "exact_on_labelled_fields": 12,
+    "labelled_exact_rate": 0.6,
+    "fully_labelled_exact_documents": 0,
+    "negative_documents": 19,
+    "correct_negative_routes": 18,
+    "incorrect_accepted_ids": [],
+    "median_assisted_document_seconds": 2.8529615094999485,
+    "guidance_requests": 36,
+    "guidance_tokens": 48556,
+    "full_document_fallback_executed": false,
+    "release_ready": false,
+    "note": "Exact on labelled fields matches the earlier trial metric; absent labels remain unverified. Fallback is a routing decision, not successful extraction.",
+    "complete_run": true,
+    "model": "google/gemma-4-31b-it",
+    "measured_cost_usd": "0.03789200",
+    "charged_or_reserved_usd": "0.03789200"
+  },
+  "upload_verification": {
+    "results": [
+      {
+        "id": "agami-Digital_Type1-00001",
+        "route": "layout_guidance",
+        "transactions": 162,
+        "status": "FAILED",
+        "unresolved_mismatches": 20,
+        "guidance": {
+          "provider": "openrouter",
+          "model": "google/gemma-4-31b-it",
+          "prompt_version": "compact-structure-v4",
+          "requests": 1,
+          "request_bytes": 8583,
+          "tokens": {
+            "prompt": 1311,
+            "output": 141,
+            "thinking": 0
+          },
+          "usage_complete": true,
+          "cost_usd": 0.00112425,
+          "elapsed_seconds": 5.0301,
+          "status": "review_required",
+          "reasons": [
+            "printed_summary_mismatch",
+            "running_balance_mismatch"
+          ]
+        },
+        "usage": {
+          "prompt": 1311,
+          "output": 141,
+          "thinking": 0
+        },
+        "seconds": 10.58992841700001,
+        "calls": [
+          {
+            "phase": "structure",
+            "attempts": 1,
+            "usage": [
+              {
+                "tokens": {
+                  "prompt": 1311,
+                  "output": 141,
+                  "thinking": 0
+                },
+                "complete": true,
+                "cost_usd": 0.00112425
+              }
+            ],
+            "cost_complete": true,
+            "measured_cost_usd": "0.00112425",
+            "reservation_usd": "0.265216"
+          }
+        ]
+      },
+      {
+        "id": "slm-aliases-00",
+        "route": "layout_guidance",
+        "transactions": 6,
+        "status": "PASSED OK",
+        "unresolved_mismatches": 0,
+        "guidance": {
+          "provider": "openrouter",
+          "model": "google/gemma-4-31b-it",
+          "prompt_version": "compact-structure-v4",
+          "requests": 1,
+          "request_bytes": 8142,
+          "tokens": {
+            "prompt": 1167,
+            "output": 161,
+            "thinking": 0
+          },
+          "usage_complete": true,
+          "cost_usd": 0.00103625,
+          "elapsed_seconds": 1.9771,
+          "status": "accepted",
+          "reasons": []
+        },
+        "usage": {
+          "prompt": 1167,
+          "output": 161,
+          "thinking": 0
+        },
+        "seconds": 3.059832586000084,
+        "calls": [
+          {
+            "phase": "structure",
+            "attempts": 1,
+            "usage": [
+              {
+                "tokens": {
+                  "prompt": 1167,
+                  "output": 161,
+                  "thinking": 0
+                },
+                "complete": true,
+                "cost_usd": 0.00103625
+              }
+            ],
+            "cost_complete": true,
+            "measured_cost_usd": "0.00103625",
+            "reservation_usd": "0.265216"
+          }
+        ]
+      }
+    ],
+    "full_ai_calls": 0,
+    "measured_cost_usd": "0.00216050",
+    "charged_or_reserved_usd": "0.00216050"
+  },
+  "budget": {
+    "cap_usd": "5",
+    "all_runs_confirmed_cost_usd": "0.09632136",
+    "prior_six_timeout_maximum_cost_usd": "1.59129600",
+    "all_runs_charged_or_reserved_usd": "1.68761736"
+  },
+  "checks": {
+    "backend_passed": 859,
+    "final_focused_passed": 81,
+    "ruff": "passed",
+    "frontend_lint": "passed",
+    "frontend_tests_passed": 42,
+    "frontend_build": "passed",
+    "diff_check": "passed"
+  },
+  "release_ready": false
+}

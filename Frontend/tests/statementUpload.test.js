@@ -12,7 +12,7 @@ test('upload errors give a next step without exposing diagnostic text', () => {
     assert.match(uploadErrorFields(new Error('socket trace SQL secret')).error, /existing upload/)
     assert.equal(uploadErrorFields(new Error('Limit each PDF to 500 pages')).error, 'Split this PDF into files of up to 500 pages each.')
     const limit = uploadErrorFields({ code: 'processing_limit_exceeded', action: 'split_upload', detail: { reason: 'daily_pages' } })
-    assert.match(limit.error, /daily page allowance/)
+    assert.match(limit.error, /daily uploaded source page allowance/)
     assert.equal(limit.errorAction, 'split_upload')
 })
 
@@ -34,4 +34,21 @@ test('held results lead to usage management; expired results permit a fresh retr
         api.defaults.adapter = originalAdapter
         delete globalThis.localStorage
     }
+})
+
+test('protected PDFs prompt for a password without exposing server details', () => {
+    for (const code of ['pdf_password_required', 'pdf_password_incorrect']) {
+        const fields = uploadErrorFields({ code, action: 'enter_password', message: 'private diagnostic' })
+        assert.match(fields.errorTitle, /password/i)
+        assert.match(fields.error, /password below.*Retry/)
+        assert.equal(fields.errorAction, 'enter_password')
+        assert.doesNotMatch(fields.error, /private diagnostic/)
+    }
+})
+
+test('frozen full-AI extraction explains why local review is needed', () => {
+    const fields = uploadErrorFields({ code: 'full_ai_extraction_disabled', processingFailed: true })
+    assert.equal(fields.errorTitle, 'Local extraction needs review')
+    assert.match(fields.error, /Full-AI extraction is temporarily paused/)
+    assert.match(fields.error, /local parser review/)
 })

@@ -1,0 +1,446 @@
+{
+  "additional_runs": {
+    "fresh_baseline_holdouts_50": {
+      "accepted": 0,
+      "documents": 50,
+      "incorrect_accepted": 0,
+      "known_incorrect": 45,
+      "routes": {
+        "ai": 50
+      },
+      "scorable": 30
+    },
+    "fresh_qwen_holdouts_50": {
+      "accepted": 0,
+      "documents": 50,
+      "incorrect_accepted": 0,
+      "known_incorrect": 45,
+      "routes": {
+        "ai": 50
+      },
+      "scorable": 30
+    },
+    "historical_baseline_native_120": {
+      "accepted": 0,
+      "documents": 120,
+      "incorrect_accepted": 0,
+      "known_incorrect": 120,
+      "routes": {
+        "ai": 108,
+        "reject": 12
+      },
+      "scorable": 120
+    },
+    "historical_current_native_120": {
+      "accepted": 0,
+      "documents": 120,
+      "incorrect_accepted": 0,
+      "known_incorrect": 120,
+      "routes": {
+        "ai": 108,
+        "reject": 12
+      },
+      "scorable": 120
+    }
+  },
+  "corpus_comparison": {
+    "baseline_accepted_documents": 489,
+    "boundary_retry": {
+      "documents": 1,
+      "ids": [
+        "boundary-10000-records"
+      ],
+      "route_counts": {
+        "local": 1
+      }
+    },
+    "current_documents": 1021,
+    "current_matches": 489,
+    "exact_canonical_transaction_matches": 489,
+    "exact_metadata_matches": 489,
+    "exact_summary_matches": 489,
+    "mismatches": []
+  },
+  "excluded": [
+    "spark-fixed-v1.jsonl (stale invalid sandbox Spark)",
+    "oracle-current.jsonl",
+    "oracle-baseline.jsonl (non-final)",
+    "baseline-corrected-v3.jsonl (manifest copy resolved outside PDF directory; unavailable inputs)"
+  ],
+  "existing_documents": {
+    "documents": [
+      {
+        "accepted": true,
+        "candidate_rows": 908,
+        "description_and_reference_unverified": true,
+        "family": "private-doc01",
+        "financial_fields_verified": true,
+        "id": "doc01",
+        "printed_summary": {
+          "closing_balance": "346.75",
+          "credit_count": 154,
+          "debit_count": 754,
+          "opening_balance": "4629.93",
+          "statement_end_date": "19/06/2024",
+          "statement_start_date": "20/06/2023",
+          "total_credits": "389260.70",
+          "total_debits": "393543.88",
+          "transaction_count": 908
+        },
+        "route": "local",
+        "source": "private"
+      },
+      {
+        "accepted": true,
+        "candidate_rows": 12,
+        "description_and_reference_unverified": true,
+        "family": "private-doc02",
+        "financial_fields_verified": true,
+        "id": "doc02",
+        "printed_summary": {
+          "closing_balance": null,
+          "credit_count": null,
+          "debit_count": null,
+          "opening_balance": null,
+          "statement_end_date": null,
+          "statement_start_date": null,
+          "total_credits": null,
+          "total_debits": null,
+          "transaction_count": null
+        },
+        "route": "local",
+        "source": "private"
+      },
+      {
+        "accepted": true,
+        "candidate_rows": 339,
+        "description_and_reference_unverified": true,
+        "family": "private-doc03",
+        "financial_fields_verified": true,
+        "id": "doc03",
+        "printed_summary": {
+          "closing_balance": null,
+          "credit_count": null,
+          "debit_count": null,
+          "opening_balance": null,
+          "statement_end_date": null,
+          "statement_start_date": null,
+          "total_credits": null,
+          "total_debits": null,
+          "transaction_count": null
+        },
+        "route": "local",
+        "source": "private"
+      },
+      {
+        "accepted": true,
+        "candidate_rows": 134,
+        "description_and_reference_unverified": true,
+        "family": "private-doc04",
+        "financial_fields_verified": true,
+        "id": "doc04",
+        "printed_summary": {
+          "closing_balance": null,
+          "credit_count": null,
+          "debit_count": null,
+          "opening_balance": null,
+          "statement_end_date": "31/12/2019",
+          "statement_start_date": "01/10/2019",
+          "total_credits": null,
+          "total_debits": null,
+          "transaction_count": null
+        },
+        "route": "local",
+        "source": "private"
+      },
+      {
+        "accepted": true,
+        "candidate_rows": 2226,
+        "description_and_reference_unverified": true,
+        "family": "private-doc05",
+        "financial_fields_verified": true,
+        "id": "doc05",
+        "printed_summary": {
+          "closing_balance": null,
+          "credit_count": null,
+          "debit_count": null,
+          "opening_balance": null,
+          "statement_end_date": "28/02/2026",
+          "statement_start_date": "01/10/2025",
+          "total_credits": null,
+          "total_debits": null,
+          "transaction_count": null
+        },
+        "route": "local",
+        "source": "private"
+      },
+      {
+        "accepted": false,
+        "candidate_rows": null,
+        "description_and_reference_unverified": false,
+        "family": "private-doc06",
+        "financial_fields_verified": false,
+        "id": "doc06",
+        "printed_summary": {},
+        "route": "ai",
+        "source": "private"
+      },
+      {
+        "accepted": true,
+        "candidate_rows": 128,
+        "description_and_reference_unverified": true,
+        "family": "private-doc07",
+        "financial_fields_verified": true,
+        "id": "doc07",
+        "printed_summary": {
+          "closing_balance": "21324.04",
+          "credit_count": 22,
+          "debit_count": 106,
+          "opening_balance": "0.00",
+          "statement_end_date": "04/04/2026",
+          "statement_start_date": "01/10/2025",
+          "total_credits": "102043.00",
+          "total_debits": "80718.96",
+          "transaction_count": null
+        },
+        "route": "local",
+        "source": "private"
+      },
+      {
+        "accepted": false,
+        "candidate_rows": null,
+        "description_and_reference_unverified": false,
+        "family": "private-doc08",
+        "financial_fields_verified": false,
+        "id": "doc08",
+        "printed_summary": {},
+        "route": "ai",
+        "source": "private"
+      },
+      {
+        "accepted": false,
+        "candidate_rows": null,
+        "description_and_reference_unverified": false,
+        "family": "private-doc09",
+        "financial_fields_verified": false,
+        "id": "doc09",
+        "printed_summary": {},
+        "route": "ai",
+        "source": "private"
+      },
+      {
+        "accepted": true,
+        "candidate_rows": 153,
+        "description_and_reference_unverified": true,
+        "family": "private-doc10",
+        "financial_fields_verified": true,
+        "id": "doc10",
+        "printed_summary": {
+          "closing_balance": "19.27",
+          "credit_count": 41,
+          "debit_count": 112,
+          "opening_balance": "50899.46",
+          "statement_end_date": null,
+          "statement_start_date": null,
+          "total_credits": null,
+          "total_debits": null,
+          "transaction_count": null
+        },
+        "route": "local",
+        "source": "private"
+      },
+      {
+        "accepted": true,
+        "candidate_rows": 767,
+        "description_and_reference_unverified": false,
+        "family": "HDFC_extended",
+        "financial_fields_verified": true,
+        "id": "extended-hdfc",
+        "printed_summary": {
+          "closing_balance": "24433.98",
+          "credit_count": 99,
+          "debit_count": 668,
+          "opening_balance": "0.00",
+          "statement_end_date": "14/09/2026",
+          "statement_start_date": "01/11/2025",
+          "total_credits": "679427.00",
+          "total_debits": "654993.02",
+          "transaction_count": null
+        },
+        "route": "local",
+        "source": "private_regression"
+      }
+    ],
+    "extended_hdfc_reversal": {
+      "candidate_rows": 767,
+      "current_rows_match_prior": true,
+      "printed_summary": {
+        "closing_balance": "24433.98",
+        "credit_count": 99,
+        "debit_count": 668,
+        "opening_balance": "0.00",
+        "statement_end_date": "14/09/2026",
+        "statement_start_date": "01/11/2025",
+        "total_credits": "679427.00",
+        "total_debits": "654993.02",
+        "transaction_count": null
+      },
+      "prior_jsonl_comparison": {
+        "canonical_transactions_equal": true,
+        "metadata_equal": true,
+        "normalized_totals": {
+          "closing_balance": "24433.98",
+          "opening_balance": "0.00",
+          "total_credits": "679521.93",
+          "total_debits": "655087.95"
+        },
+        "printed_summary_equal": true,
+        "printed_totals": {
+          "closing_balance": "24433.98",
+          "opening_balance": "0.00",
+          "total_credits": "679427.00",
+          "total_debits": "654993.02"
+        },
+        "reversal_rows_current": 1,
+        "reversal_rows_prior": 1,
+        "summary_equal": true
+      },
+      "prior_report": "Docs/SLM_EXTRACTION_SUMMARY.json: ordered_rows_metadata_summaries_match_baseline=true, source_and_normalized_totals_preserved=true",
+      "reversal_audit": "signed reversal rows retained; totals are the printed summary fields carried by the authoritative result"
+    },
+    "private_regression": {
+      "candidate_rows": 3900,
+      "current_rows_match_prior": true,
+      "documents": 7,
+      "labels": "private source; financial rows labelled, descriptions/references unverified in this trial",
+      "prior_report": "Docs/SLM_EXTRACTION_SUMMARY.json: ordered_fields_match_baseline=true, rows=3900"
+    }
+  },
+  "final_runs": {
+    "oracle_baseline_final": {
+      "accepted": 66,
+      "documents": 120,
+      "incorrect_accepted": 0,
+      "known_incorrect": 48,
+      "routes": {
+        "ai": 42,
+        "local": 66,
+        "reject": 12
+      },
+      "scorable": 120
+    },
+    "oracle_current_final": {
+      "accepted": 72,
+      "documents": 120,
+      "incorrect_accepted": 0,
+      "known_incorrect": 48,
+      "routes": {
+        "ai": 36,
+        "local": 72,
+        "reject": 12
+      },
+      "scorable": 120
+    },
+    "qwen_fixed_v1": {
+      "accepted": 72,
+      "documents": 120,
+      "incorrect_accepted": 0,
+      "known_incorrect": 48,
+      "routes": {
+        "ai": 36,
+        "local": 72,
+        "reject": 12
+      },
+      "scorable": 120
+    },
+    "spark_fixed_host_v1": {
+      "accepted": 72,
+      "documents": 120,
+      "incorrect_accepted": 0,
+      "known_incorrect": 48,
+      "routes": {
+        "ai": 36,
+        "local": 72,
+        "reject": 12
+      },
+      "scorable": 120
+    }
+  },
+  "geometry_scored_runs": {
+    "docling_scored_final": {
+      "accepted": 0,
+      "documents": 34,
+      "incorrect_accepted": 0,
+      "known_incorrect": 0,
+      "routes": {
+        "not_accepted": 24,
+        "skipped": 10
+      },
+      "scorable": 0
+    },
+    "hybrid_scored_final": {
+      "accepted": 10,
+      "documents": 34,
+      "incorrect_accepted": 0,
+      "known_incorrect": 0,
+      "routes": {
+        "local": 10,
+        "not_accepted": 14,
+        "skipped": 10
+      },
+      "scorable": 10
+    },
+    "network_scored_final": {
+      "accepted": 10,
+      "documents": 34,
+      "incorrect_accepted": 0,
+      "known_incorrect": 0,
+      "routes": {
+        "local": 10,
+        "not_accepted": 14,
+        "skipped": 10
+      },
+      "scorable": 10
+    }
+  },
+  "historical_current_1021": {
+    "accepted": 489,
+    "documents": 1021,
+    "incorrect_accepted": 0,
+    "known_incorrect": 203,
+    "routes": {
+      "ai": 487,
+      "local": 489,
+      "reject": 45
+    },
+    "scorable": 692
+  },
+  "labels": {
+    "real": "source-labelled documents",
+    "synthetic": "generated labelled fixtures",
+    "unverified": "printed fields or labels not independently verified"
+  },
+  "optional_runs": {
+    "baseline_corrected_v3": {
+      "accepted": 0,
+      "documents": 50,
+      "incorrect_accepted": 0,
+      "known_incorrect": 45,
+      "routes": {
+        "ai": 50
+      },
+      "scorable": 30
+    },
+    "qwen_corrected_v3": {
+      "accepted": 0,
+      "documents": 50,
+      "incorrect_accepted": 0,
+      "known_incorrect": 45,
+      "routes": {
+        "ai": 50
+      },
+      "scorable": 30
+    }
+  },
+  "scope": "frozen baseline accepted documents plus boundary retry; final named 120-document runs"
+}

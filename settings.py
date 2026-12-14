@@ -4,10 +4,13 @@ This module is the only backend .env loader. It does not contact any provider or
 database. Config validation errors identify keys without echoing their values.
 """
 from functools import lru_cache
+import ipaddress
 import os
 from pathlib import Path
+import re
 import tomllib
 from typing import Literal
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -22,6 +25,25 @@ class Settings(BaseModel):
     APP_ENV: Literal['development', 'test', 'production'] | None = None
     RENDER: bool = False
     APP_SECRET_KEY: str = Field(default='', repr=False)
+    APP_PUBLIC_URL: str = 'http://localhost:5173'
+    # Empty serves the app at /. "/v1" serves the SPA and /api under that prefix.
+    APP_BASE_PATH: str = ''
+    # Who may supply X-Forwarded-For / CF-Connecting-IP. Default is the Docker bridge
+    # and loopback, so Caddy is trusted and the public internet is not.
+    TRUSTED_PROXY_CIDRS: str = '172.16.0.0/12,10.0.0.0/8,127.0.0.1/32'
+    # Extra rightmost X-Forwarded-For hops to skip after the direct peer. 0 keeps
+    # the rightmost address that is not itself in TRUSTED_PROXY_CIDRS.
+    TRUSTED_PROXY_HOPS: int = Field(default=0, ge=0, le=16)
+    # When the direct peer is trusted, use Cloudflare's visitor address.
+    TRUST_CF_CONNECTING_IP: bool = False
+    SMTP_HOST: str = ''
+    SMTP_PORT: int = Field(default=587, ge=1, le=65535)
+    SMTP_USERNAME: str = ''
+    SMTP_PASSWORD: str = Field(default='', repr=False)
+    SMTP_FROM: str = ''
+    SMTP_IMPLICIT_TLS: bool = False
+    OPERATIONS_EMAIL: str = ''
+    APP_INSTANCES: int = Field(default=1, ge=1, le=1)
     GOOGLE_CLIENT_ID: str = ''
     GOOGLE_API_KEY: str = Field(default='', repr=False)
     GEMINI_MODEL: str = ''
@@ -56,12 +78,14 @@ class Settings(BaseModel):
     DB_DISABLE_STATEMENT_CACHE: bool
     PDF_TEXT_EXTRACTION: Literal['auto', 'library', 'mistral']
     PDF_AUTO_AVG_CHARS_THRESHOLD: int = Field(ge=0)
-    BANK_EXTRACTION_STRATEGY: Literal['library_first', 'ai_only', 'recipe_first', 'config_first']
-    BANK_LOCAL_OCR_ENABLED: bool
     BANK_LOCAL_TIMEOUT_SECONDS: int = Field(ge=1, le=600)
-    BANK_LOCAL_SLM_ENABLED: bool
-    BANK_LAYOUT_GUIDANCE_ENABLED: bool
-    BANK_LOCAL_SLM_URL: str = 'http://127.0.0.1:18081'
+    # Whole-document fallback. Effective only when OPENROUTER_API_KEY and OPENROUTER_MODEL are set.
+    BANK_DOCUMENT_AI_ENABLED: bool
+    BANK_DOCUMENT_AI_MAX_PAGES: int = Field(ge=1, le=16)
+    BANK_DOCUMENT_AI_MAX_COST_USD: float = Field(gt=0, le=5)
+    BANK_DOCUMENT_AI_MAX_OUTPUT_TOKENS: int = Field(ge=256, le=16384)
+    BANK_OCR_MAX_PAGES: int = Field(ge=1, le=500)
+    BANK_OCR_MAX_SECONDS: int = Field(ge=1, le=600)
     DOCUMENT_STORAGE_HEADROOM_BYTES: int = Field(ge=0)
     EXTRACTION_DIAGNOSTICS_ENABLED: bool
     EXTRACTION_DIAGNOSTICS_RETENTION_DAYS: int = Field(ge=1, le=3650)
@@ -93,17 +117,47 @@ class Settings(BaseModel):
         return {'odl': 'library', 'opendataloader': 'library', 'ocr': 'mistral', 'api': 'mistral',
                 'default': 'auto', 'smart': 'auto', 'detect': 'auto', 'mixed': 'auto'}.get(value, value)
 
+    @field_validator('TRUSTED_PROXY_CIDRS', mode='before')
+    @classmethod
+    def proxy_cidrs(cls, value):
+        if value is None:
+            return '172.16.0.0/12,10.0.0.0/8,127.0.0.1/32'
+        parts = [part.strip() for part in str(value).split(',') if part.strip()]
+        for part in parts:
+            ipaddress.ip_network(part, strict=False)
+        return ','.join(parts)
+
+    @field_validator('TRUST_CF_CONNECTING_IP', mode='before')
+    @classmethod
+    def trust_cloudflare_ip(cls, value):
+        if isinstance(value, bool):
+            return value
+        text = str(value).strip().lower()
+        if text in {'1', 'true', 'yes', 'on'}:
+            return True
+        if text in {'0', 'false', 'no', 'off', ''}:
+            return False
+        raise ValueError('TRUST_CF_CONNECTING_IP must be true or false')
+
+    @field_validator('APP_BASE_PATH', mode='before')
+    @classmethod
+    def base_path(cls, value):
+        if value is None:
+            return ''
+        text = str(value).strip()
+        if text in ('', '/'):
+            return ''
+        if not text.startswith('/'):
+            text = '/' + text
+        text = text.rstrip('/')
+        if not re.fullmatch(r'/(?:[A-Za-z0-9][A-Za-z0-9._~-]*)(?:/[A-Za-z0-9][A-Za-z0-9._~-]*)*', text):
+            raise ValueError('APP_BASE_PATH must be a URL path prefix such as /v1')
+        return text
+
     @model_validator(mode='after')
     def pool_bounds(self):
         if self.DB_POOL_MIN > self.DB_POOL_MAX:
             raise ValueError('DB_POOL_MIN must not exceed DB_POOL_MAX')
-        if self.BANK_LOCAL_SLM_ENABLED:
-            if self.BANK_LAYOUT_GUIDANCE_ENABLED:
-                raise ValueError('Select only one bank guidance provider')
-            from accounting.local_slm import validate_endpoint
-            validate_endpoint(self.BANK_LOCAL_SLM_URL)
-            if self.production:
-                raise ValueError('BANK_LOCAL_SLM_ENABLED is restricted to local evaluation')
         return self
 
     @property
@@ -116,6 +170,49 @@ class Settings(BaseModel):
         if self.production and '*' in origins:
             raise ValueError('Production CORS_ALLOW_ORIGINS must list explicit origins')
         return origins
+
+    @property
+    def browser_origin(self):
+        """Scheme and host of APP_PUBLIC_URL. The browser Origin header has no path."""
+        parts = urlsplit(self.APP_PUBLIC_URL.strip())
+        if parts.scheme and parts.netloc:
+            return f'{parts.scheme}://{parts.netloc}'
+        return self.APP_PUBLIC_URL.strip().rstrip('/')
+
+    @property
+    def refresh_cookie_path(self):
+        return f'{self.APP_BASE_PATH}/api/auth'
+
+    @property
+    def trusted_proxy_networks(self):
+        if not self.TRUSTED_PROXY_CIDRS:
+            return ()
+        return tuple(ipaddress.ip_network(part, strict=False) for part in self.TRUSTED_PROXY_CIDRS.split(','))
+
+    def route_path(self, path):
+        """In-app path for a request, or None when this deployment should reject it.
+
+        A configured prefix is preserved by the proxy. Health probes may still use
+        /api/ready and /api/health from inside the container.
+        """
+        path = path or '/'
+        base = self.APP_BASE_PATH
+        if not base:
+            return path
+        if path == base or path.startswith(base + '/'):
+            return path[len(base):] or '/'
+        if path in ('/api/ready', '/api/health'):
+            return path
+        return None
+
+    def public_link(self, path):
+        """Absolute browser URL, including APP_BASE_PATH once."""
+        suffix = '/' + str(path).lstrip('/')
+        configured = self.APP_PUBLIC_URL.strip().rstrip('/')
+        origin = self.browser_origin
+        base = self.APP_BASE_PATH
+        root = configured if base and configured.endswith(base) else f'{origin}{base}'
+        return root + suffix
 
 
 # Only required fields are versioned defaults; optional fields describe a deployment.

@@ -39,8 +39,7 @@ async def verified(pool, ids=(1,)):
 
 async def prepare(pool, revisions, **kwargs):
     return await bank_posting.prepare(pool, 1, 1, 1, revisions,
-        kwargs.get('company', 'QA Company'), 'http://127.0.0.1:9000',
-        kwargs.get('xml', voucher_xml(revisions)))
+        kwargs.get('company', 'QA Company'), 'http://127.0.0.1:9000')
 
 
 def accepted(count=1):
@@ -52,7 +51,12 @@ async def test_bank_claim_freezes_evidence_and_protects_edits(bank_db):
     pool, _ = bank_db
     revisions = await verified(pool)
     batch = await prepare(pool, revisions)
-    assert batch['xml'] == voucher_xml()
+    from accounting.tally_xml import build_tally_xml
+    async with pool.acquire() as conn:
+        rows = [dict(row) for row in await conn.fetch('SELECT * FROM transactions WHERE id=1')]
+    expected = build_tally_xml(rows, parts='vouchers_only', tally_company='QA Company', bank_ledger='QA Bank')
+    assert batch['xml'] == expected['xml']
+    bank_posting.validate_xml(batch['xml'], 'QA Company', 1, rows)
     assert batch['company'] == 'QA Company'
     assert batch['tally_url'] == 'http://127.0.0.1:9000'
     assert batch['transaction_ids'] == [1]
@@ -67,7 +71,7 @@ async def test_bank_claim_freezes_evidence_and_protects_edits(bank_db):
     assert (await bank_posting.pending(pool, 1, 1))[0] == batch
     assert await bank_posting.pending(pool, 2, 1) == []
     with pytest.raises(bank_posting.PostingConflict):
-        await bank_posting.finish(pool, 2, 1, 1, batch['token'], accepted())
+        await bank_posting.finish(pool, 2, 1, 1, batch['token'], accepted(), bridge_id='00000000-0000-0000-0000-000000000001')
 
 
 @pytest.mark.asyncio
@@ -75,7 +79,7 @@ async def test_bank_claim_requires_owned_unchanged_verified_rows(bank_db):
     pool, _ = bank_db
     revisions = await verified(pool)
     with pytest.raises(bank_posting.PostingConflict, match='linked'):
-        await prepare(pool, revisions, company='Another Company', xml=voucher_xml(company='Another Company'))
+        await prepare(pool, revisions, company='Another Company')
     for invalid in ({1: 1}, {2: 1}, {1: 2, 121: 1}):
         with pytest.raises(bank_posting.PostingConflict):
             await prepare(pool, invalid)
@@ -88,7 +92,7 @@ async def test_invalid_tally_url_never_reserves_a_batch(bank_db, url):
     pool, _ = bank_db
     revisions = await verified(pool)
     with pytest.raises(ValueError, match='HTTP server URL'):
-        await bank_posting.prepare(pool, 1, 1, 1, revisions, 'QA Company', url, voucher_xml())
+        await bank_posting.prepare(pool, 1, 1, 1, revisions, 'QA Company', url)
     assert await bank_posting.pending(pool, 1, 1) == []
 
 
@@ -105,11 +109,13 @@ async def test_invalid_tally_url_never_reserves_a_batch(bank_db, url):
 ])
 async def test_bank_xml_must_match_the_verified_record(bank_db, old, new):
     pool, _ = bank_db
-    revisions = await verified(pool)
+    from accounting.tally_xml import build_tally_xml
+    async with pool.acquire() as conn:
+        rows = [dict(row) for row in await conn.fetch('SELECT * FROM transactions WHERE id=1')]
+    xml = build_tally_xml(rows, parts='vouchers_only', tally_company='QA Company', bank_ledger='QA Bank')['xml']
     with pytest.raises(ValueError):
-        await prepare(pool, revisions, xml=voucher_xml().replace(old, new))
+        bank_posting.validate_xml(xml.replace(old, new), 'QA Company', 1, rows)
     assert await bank_posting.pending(pool, 1, 1) == []
-    assert (await bank_review.listing(pool, 1, 1))['items'][0]['revision'] == 2
 
 
 @pytest.mark.asyncio
@@ -137,10 +143,10 @@ async def test_partial_unknown_and_malformed_results_stay_locked_until_acceptanc
     batch = await prepare(pool, await verified(pool, (1, 2)))
     for result in (accepted(1), {'ok': True, 'data': []}, {'ok': False},
         {'ok': False, 'data': {'not_sent': True, 'diagnostics': {'created': 0}}}):
-        outcome = await bank_posting.finish(pool, 1, 1, 1, batch['token'], result)
+        outcome = await bank_posting.finish(pool, 1, 1, 1, batch['token'], result, bridge_id='00000000-0000-0000-0000-000000000001')
         assert outcome['status'] == 'uncertain'
         assert (await bank_review.listing(pool, 1, 1))['counts']['posting'] == 2
-    recovered = await bank_posting.finish(pool, 1, 1, 1, batch['token'], accepted(2))
+    recovered = await bank_posting.finish(pool, 1, 1, 1, batch['token'], accepted(2), bridge_id='00000000-0000-0000-0000-000000000001')
     assert recovered['status'] == 'posted'
     assert 'xml' not in recovered
     assert await bank_posting.pending(pool, 1, 1) == []
@@ -149,7 +155,7 @@ async def test_partial_unknown_and_malformed_results_stay_locked_until_acceptanc
     async with pool.acquire() as conn:
         assert await conn.fetchval('SELECT tally_remote_id FROM transactions WHERE id=1') == 'pvs-stmt1-tx1'
         count = await conn.fetchval('SELECT COUNT(*) FROM bank_review_events')
-    assert (await bank_posting.finish(pool, 1, 1, 1, batch['token'], {'ok': False}))['status'] == 'posted'
+    assert (await bank_posting.finish(pool, 1, 1, 1, batch['token'], {'ok': False}, bridge_id='00000000-0000-0000-0000-000000000001'))['status'] == 'posted'
     async with pool.acquire() as conn:
         assert await conn.fetchval('SELECT COUNT(*) FROM bank_review_events') == count
     with pytest.raises(bank_review.ReviewConflict, match='Posted'):
@@ -162,7 +168,7 @@ async def test_definitely_unsent_bank_batch_can_be_retried_with_current_revision
     pool, _ = bank_db
     batch = await prepare(pool, await verified(pool))
     result = {'ok': False, 'data': {'not_sent': True, 'diagnostics': {'created': 0}}}
-    outcome = await bank_posting.finish(pool, 1, 1, 1, batch['token'], result)
+    outcome = await bank_posting.finish(pool, 1, 1, 1, batch['token'], result, bridge_id='00000000-0000-0000-0000-000000000001')
     assert outcome['status'] == 'not_sent'
     row = (await bank_review.listing(pool, 1, 1))['items'][0]
     assert row['posting_batch_id'] is None and row['is_saved'] == 1
@@ -177,14 +183,14 @@ async def test_completed_bank_batch_updates_statement_counts_and_only_its_firm_t
         await conn.execute("UPDATE transactions SET tally_synced=1 WHERE id=3")
         await conn.execute("INSERT INTO firm_tally_config(firm_id,host,last_sync) VALUES(2,'other-host','2000-01-01Z')")
     batch = await prepare(pool, await verified(pool, (1, 2)))
-    await bank_posting.finish(pool, 1, 1, 1, batch['token'], accepted(2))
+    await bank_posting.finish(pool, 1, 1, 1, batch['token'], accepted(2), bridge_id='00000000-0000-0000-0000-000000000001')
     async with pool.acquire() as conn:
         assert await conn.fetchval('SELECT synced FROM statements WHERE id=1') == 3
         own = await conn.fetchrow('SELECT * FROM firm_tally_config WHERE firm_id=1')
         assert own['last_sync'] is not None and own['host'] == '127.0.0.1' and own['port'] == 9000
         other = await conn.fetchrow('SELECT * FROM firm_tally_config WHERE firm_id=2')
         assert other['host'] == 'other-host' and other['last_sync'].year == 2000
-    await bank_posting.finish(pool, 1, 1, 1, batch['token'], accepted(2))
+    await bank_posting.finish(pool, 1, 1, 1, batch['token'], accepted(2), bridge_id='00000000-0000-0000-0000-000000000001')
     async with pool.acquire() as conn:
         assert await conn.fetchval('SELECT last_sync FROM firm_tally_config WHERE firm_id=1') == own['last_sync']
 
@@ -202,7 +208,7 @@ async def test_completed_bank_batch_updates_statement_counts_and_only_its_firm_t
 async def test_contradictory_bridge_evidence_cannot_unlock_bank_records(bank_db, result):
     pool, _ = bank_db
     batch = await prepare(pool, await verified(pool))
-    outcome = await bank_posting.finish(pool, 1, 1, 1, batch['token'], result)
+    outcome = await bank_posting.finish(pool, 1, 1, 1, batch['token'], result, bridge_id='00000000-0000-0000-0000-000000000001')
     assert outcome['status'] == 'uncertain'
     assert (await bank_review.listing(pool, 1, 1))['counts']['posting'] == 1
 
@@ -221,7 +227,7 @@ async def test_bank_posting_http_contracts_reject_unauthorized_access(bank_db):
     app.include_router(create_router(caller, lambda info: info['firm_id'], owned, get_pool))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
         headers = {'Authorization': 'Bearer test'}
-        body = {'revisions': revisions, 'company': 'QA Company', 'tally_url': 'http://127.0.0.1:9000', 'xml': voucher_xml()}
+        body = {'revisions': revisions, 'company': 'QA Company', 'tally_url': 'http://127.0.0.1:9000'}
         assert (await client.post('/api/bank-review/1/posting/prepare', json=body)).status_code == 401
         assert (await client.post('/api/bank-review/2/posting/prepare', headers=headers, json=body)).status_code == 403
         response = await client.post('/api/bank-review/1/posting/prepare', headers=headers, json=body)
@@ -230,4 +236,5 @@ async def test_bank_posting_http_contracts_reject_unauthorized_access(bank_db):
         pending = await client.get('/api/bank-review/1/posting/pending', headers=headers)
         assert pending.json()['items'][0]['token'] == token
         response = await client.post(f'/api/bank-review/1/posting/{token}/result', headers=headers, json={'result': accepted()})
-        assert response.status_code == 200 and response.json()['status'] == 'posted'
+        assert response.status_code == 410
+        assert (await bank_posting.pending(pool,1,1))[0]['status'] == 'posting'

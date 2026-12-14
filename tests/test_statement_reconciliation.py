@@ -128,3 +128,36 @@ def test_nullable_balances_are_partial_when_they_are_not_printed():
     assert result["report"]["status"] == "PASSED OK"
     assert result["report"]["rows_checked"] == 0
     assert all(transaction["Balance"] is None for transaction in result["transactions"])
+
+
+def test_diagnostics_pinpoint_one_cent_error_without_flagging_neighbours():
+    result = validate_and_autocorrect([
+        row("10", balance="90"), row("20.01", balance="70"), row("10", balance="60")
+    ], {"opening_balance": "100", "closing_balance": "60", "total_debits": "40", "total_credits": "0"})
+    assert [tx['Math_Mismatch_Flag'] for tx in result['transactions']] == [0, 1, 0]
+    issue = result['report']['unresolved_rows'][0]
+    assert (issue['span_start'], issue['span_end']) == (1, 1)
+    assert Decimal(issue['expected_balance']) == Decimal('69.99')
+    assert Decimal(issue['current_balance']) == Decimal('70')
+    assert Decimal(issue['delta_error']) == Decimal('0.01')
+    assert result['transactions'][1]['Amount'] == Decimal('20.01')
+
+
+def test_missing_balances_highlight_the_whole_uncertain_span():
+    result = validate_and_autocorrect([
+        row("10", balance="90"), row("20"), row("5", balance="70"), row("10", balance="60")
+    ], {"opening_balance": "100"})
+    assert [tx['Math_Mismatch_Flag'] for tx in result['transactions']] == [0, 1, 1, 0]
+    issue = result['report']['unresolved_rows'][0]
+    assert (issue['span_start'], issue['span_end']) == (1, 2)
+    assert issue['expected_balance'] == '65'
+    assert 'single row' in result['transactions'][1]['Correction_Reason']
+
+
+def test_activity_timeline_does_not_shift_transaction_issue_indices():
+    rows = [{**row("10", balance="90"), 'source_order': 1},
+            {**row("20", balance="75"), 'source_order': 3}]
+    activity = {**row("0", balance="90"), 'source_order': 2, 'activity_status': 'failed'}
+    result = validate_and_autocorrect(rows, {'opening_balance': '100'}, source_activities=[activity])
+    assert [tx['Math_Mismatch_Flag'] for tx in result['transactions']] == [0, 1]
+    assert result['report']['unresolved_rows'][0]['span_start'] == 1

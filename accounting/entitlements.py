@@ -78,7 +78,7 @@ async def authorize(conn, firm, user, company=None, admin=False):
     member = await conn.fetchrow('SELECT role,is_active FROM users WHERE id=$1 AND firm_id=$2 FOR UPDATE', user, firm)
     if not member or member['is_active'] != 1 or (admin and member['role'] != 'admin'):
         raise HTTPException(403, 'Active firm membership required' if not admin else 'Firm admin required')
-    if company is not None and not await conn.fetchval('SELECT id FROM companies WHERE id=$1 AND firm_id=$2 FOR KEY SHARE', company, firm):
+    if company is not None and not await conn.fetchval('SELECT id FROM companies WHERE id=$1 AND firm_id=$2 AND deleted_at IS NULL FOR KEY SHARE', company, firm):
         raise HTTPException(404, 'Company not found')
 
 
@@ -321,17 +321,17 @@ def public_job(row):
     return {'job_id': row['id'], 'status': row['state'], 'required_units': row['required_units'],
             'job_progress': row['progress'], 'job_stage': row['stage'],
             'expires_at': row['expires_at'].isoformat(),
-            **(public_failure(json_value(row['response'])) if row['state'] == 'failed' else {}),
+            **(public_failure(json_value(row['response'])) if row['state'] in ('failed','retry_required','cancelled') else {}),
             **({'result': json_value(row['response'])} if row['state'] == 'complete' else {})}
 
 
-async def admit(pool, firm, user, company, request_key, fingerprint, kind, pages=0, size=0):
-    if kind != 'bank':
+async def admit(pool, firm, user, company, request_key, fingerprint, kind, pages=0, size=0, *, accept_possible_charge=False):
+    if kind not in ('bank','summary'):
         raise HTTPException(409, 'Only bank statement processing is available')
     key(request_key)
     if not get_settings().BILLING_PROCESSING_ENABLED:
         raise HTTPException(503, 'New processing is temporarily disabled')
-    async with pool.acquire() as conn:
+    async with connection(pool) as conn:
         async with conn.transaction():
             await authorize(conn, firm, user, company)
             old = await conn.fetchrow('SELECT * FROM billing_jobs WHERE firm_id=$1 AND request_key=$2', firm, request_key)
@@ -342,17 +342,23 @@ async def admit(pool, firm, user, company, request_key, fingerprint, kind, pages
                     logger.warning('processing_failed_job_replayed job=%s firm=%s company=%s; explicit retry requires a new request key',
                                    old['id'], firm, company)
                 return dict(old), False
+            if not accept_possible_charge and await conn.fetchval('''SELECT 1 FROM billing_jobs j
+                WHERE j.firm_id=$1 AND j.company_id=$2 AND j.fingerprint=$3 AND j.kind=$4
+                AND (j.state='retry_required' OR EXISTS(SELECT 1 FROM provider_attempts p
+                    WHERE p.job_id=j.id AND p.state IN ('dispatched','unknown'))) LIMIT 1''', firm,company,fingerprint,kind):
+                raise HTTPException(409,detail={'code':'processing_interrupted','action':'review_jobs',
+                    'message':'Review the saved job and explicitly confirm a possible additional charge before retrying.'})
             current = await status(conn, firm)
-            if current['remaining_units'] == 0:
+            if kind == 'bank' and current['remaining_units'] == 0:
                 raise QuotaExceeded(1, current)
             caps = current['operational_limits']
             counts = await conn.fetchrow('''SELECT NOW() AS checked_at,
-                COUNT(*) FILTER(WHERE state IN ('processing','failed') AND lease_until>NOW()) AS running,
+                COUNT(*) FILTER(WHERE state IN ('queued','processing','failed') AND lease_until>NOW()) AS running,
                 COUNT(*) FILTER(WHERE state='failed' AND lease_until>NOW()) AS cooldown,
-                MIN(lease_until) FILTER(WHERE state IN ('processing','failed') AND lease_until>NOW()) AS next_lease_expiry,
+                MIN(lease_until) FILTER(WHERE state IN ('queued','processing','failed') AND lease_until>NOW()) AS next_lease_expiry,
                 COUNT(*) FILTER(WHERE created_at>=date_trunc('day',NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS attempts,
                 COALESCE(SUM(pages) FILTER(WHERE created_at>=date_trunc('day',NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'),0) AS pages,
-                COALESCE(SUM(reserved_bytes) FILTER(WHERE state IN ('processing','held')),0) AS storage FROM billing_jobs WHERE firm_id=$1''', firm)
+                COALESCE(SUM(reserved_bytes) FILTER(WHERE state IN ('queued','processing','held','retry_required')),0) AS storage FROM billing_jobs WHERE firm_id=$1''', firm)
             denial = processing_limit_error(counts, caps, pages=pages, size=size)
             if denial:
                 detail = denial.detail
@@ -372,6 +378,8 @@ async def finish(pool, job_id, payload, persist, release_user=None):
             if not job:
                 raise HTTPException(404, 'Job not found')
             await authorize(conn, job['firm_id'], release_user or job['user_id'], job['company_id'])
+            from accounting.durable_jobs import ensure_current
+            await ensure_current(conn,job_id)
             job = await conn.fetchrow('SELECT * FROM billing_jobs WHERE id=$1 FOR UPDATE', job_id)
             if job['state'] == 'complete':
                 return public_job(job)
@@ -402,27 +410,39 @@ async def finish(pool, job_id, payload, persist, release_user=None):
 async def fail(pool, job_id, uncertain=False, failure=None):
     from accounting.processing_errors import public_failure
     details = public_failure(failure or {'error_code': 'processing_interrupted' if uncertain else 'processing_failed'})
+    from accounting.durable_jobs import current_job
+    context = current_job.get()
+    generation = context[1]['lease_generation'] if context else None
     async with pool.acquire() as conn:
         row = await conn.fetchrow("""UPDATE billing_jobs SET state='failed',payload=NULL,reserved_bytes=0,response=$3::jsonb,
             lease_until=NOW()+CASE WHEN $2 THEN INTERVAL '5 minutes' ELSE INTERVAL '0 seconds' END
-            WHERE id=$1 AND state='processing' RETURNING *""", job_id, uncertain, json.dumps(details))
+            WHERE id=$1 AND state='processing' AND ($4::int IS NULL OR lease_generation=$4) RETURNING *""", job_id, uncertain, json.dumps(details), generation)
         return dict(row) if row else None
 
 
 async def maintenance(pool):
-    from accounting.extraction_diagnostics import purge_expired
-    await asyncio.to_thread(purge_expired)
+    async with pool.acquire() as conn:
+        if await conn.fetchval('SELECT mutations_paused FROM operation_control WHERE id=1'):
+            return
+    # Diagnostics tied to retained evidence are removed by source-aware retention.
     async with pool.acquire() as conn:
         await conn.execute("""UPDATE billing_jobs SET state='failed',payload=NULL,reserved_bytes=0,
-            response='{"error_code":"processing_interrupted"}'::jsonb WHERE state='processing' AND lease_until<NOW()""")
+            response='{"error_code":"processing_interrupted"}'::jsonb WHERE state='processing' AND input_manifest IS NULL AND lease_until<NOW()""")
         await conn.execute("UPDATE billing_jobs SET state='expired',payload=NULL,reserved_bytes=0 WHERE state='held' AND expires_at<NOW()")
         abandoned = await conn.fetch("""SELECT id FROM billing_jobs WHERE kind='bank'
-            AND state IN ('expired','failed') AND cleaned_at IS NULL AND lease_until<=NOW()
+            AND (state IN ('expired','failed','cancelled') OR (state='complete' AND EXISTS(SELECT 1 FROM statements s WHERE starts_with(s.file_name,'billing-'||billing_jobs.id||'-') AND s.source_purged_at IS NOT NULL)))
+            AND cleaned_at IS NULL AND lease_until<=NOW() AND (input_manifest IS NULL OR expires_at<=NOW())
             ORDER BY created_at,id LIMIT 100""")
-        from accounting.processing import cleanup_bank_sources
+        from accounting.processing import cleanup_unreferenced_sources
         for job in abandoned:
-            await asyncio.to_thread(cleanup_bank_sources, job['id'])
-            await conn.execute('UPDATE billing_jobs SET cleaned_at=NOW() WHERE id=$1', job['id'])
+            try:
+                cleaned=await cleanup_unreferenced_sources(pool, job['id'])
+                if cleaned:
+                    from accounting.extraction_diagnostics import delete_job
+                    await asyncio.to_thread(delete_job,job['id'])
+                    await conn.execute('UPDATE billing_jobs SET cleaned_at=NOW() WHERE id=$1', job['id'])
+            except OSError:
+                logger.warning('source_cleanup_retry job=%s',job['id'])
 
 
 async def enforce_seats(conn, firm):

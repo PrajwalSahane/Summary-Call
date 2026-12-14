@@ -1,3 +1,4 @@
+import BridgeEnrollment from './components/BridgeEnrollment'
 import { useToast, useTally } from './contexts'
 import PropTypes from 'prop-types'
 import { useState, useEffect, useCallback, useMemo, useId } from 'react'
@@ -200,6 +201,7 @@ export default function TallyBridgeSettingsPanel({
     const inner = (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
 
+            <BridgeEnrollment />
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ fontWeight: 700, fontSize: 'var(--text-base)', color: 'var(--text-1)' }}>

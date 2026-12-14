@@ -12,7 +12,7 @@ _LOCAL_MAX_MONEY = Decimal("10000000000000000")
 _LOCAL_COORD_EPS = Decimal("0.000001")
 
 
-def _valid_local_candidate(candidate: object, *, for_review=False) -> bool:
+def _valid_local_candidate(candidate: object, *, for_review=False, _row_shape=False) -> bool:
     """Review may retain printed arithmetic conflicts, never incomplete extraction."""
     expected_accepted = not for_review
     if not isinstance(candidate, dict) or candidate.get("accepted") is not expected_accepted:
@@ -95,7 +95,12 @@ def _valid_local_candidate(candidate: object, *, for_review=False) -> bool:
             return False
         if not isinstance(row.get("date"), str) or parse_date(row["date"]) is None:
             return False
-        if not isinstance(row.get("description"), str) or not row["description"].strip() or len(row["description"]) > 10000:
+        description = row.get("description")
+        blank_fields = row.get("source_blank_fields", [])
+        if (not isinstance(description, str) or len(description) > 10000 or '\ufffd' in description
+                or blank_fields not in ([], ['description'])
+                or (blank_fields == ['description'] and description != '')
+                or (not description.strip() and blank_fields != ['description'])):
             return False
         if row.get('activity_status'):
             from accounting.statement_fields import parse_column_money
@@ -147,8 +152,12 @@ def _valid_local_candidate(candidate: object, *, for_review=False) -> bool:
             if (coordinates["x"] + coordinates["w"] > 1 + _LOCAL_COORD_EPS or
                     coordinates["y"] + coordinates["h"] > 1 + _LOCAL_COORD_EPS):
                 return False
+        if blank_fields and any(report['method'] != 'text' for report in pages if report['page'] in rect_pages):
+            return False
         if row["page_number"] not in rect_pages:
             return False
+    if _row_shape:
+        return True
     has_reversals = any(row.get('source_reversal') for row in transactions)
     if has_reversals:
         from accounting.local_statement import _canonical_summary
@@ -196,3 +205,43 @@ def _valid_local_money(value, *, allow_zero=False) -> bool:
     if value.as_tuple().exponent < -2 or (not allow_zero and value <= 0):
         return False
     return True
+
+
+def safe_draft(candidate):
+    """Keep only independently usable native rows; never imply complete coverage."""
+    from copy import deepcopy
+    if (not isinstance(candidate, dict) or candidate.get('unsupported')
+            or not isinstance(candidate.get('meta'),dict)
+            or not isinstance(candidate.get('pages'),list)
+            or not isinstance(candidate.get('reasons'),list)
+            or not candidate['meta'].get('account_number')
+            or candidate.get('ocr_page_count') != 0
+            or type(candidate.get('page_count')) is not int
+            or not 1 <= candidate['page_count'] <= 500
+            or not isinstance(candidate.get('transactions'), list)
+            or len(candidate['transactions']) > MAX_RECORDS):
+        return None
+    if {'record_limit', 'invalid_source_hints', 'conflicting_statement_metadata', 'invalid_local_result'}.intersection(candidate.get('reasons', [])):
+        return None
+    result = deepcopy(candidate)
+    safe, rejected = [], []
+    text_pages = {p['page'] for p in candidate.get('pages', []) if isinstance(p,dict) and p.get('method') == 'text' and type(p.get('page')) is int}
+    for row in candidate['transactions']:
+        if not isinstance(row, dict):
+            continue
+        probe = {**candidate, 'accepted':True, 'reasons':[], 'summary':{}, 'source_activities':[],
+                 'transactions':[row], 'summary_evidence':{}, 'pages':[
+                     {'page':p, 'method':'text', 'issues':[], 'rows':int(row.get('page_number') == p)}
+                     for p in range(1,candidate['page_count']+1)]}
+        valid = _valid_local_candidate(probe, _row_shape=True)
+        if valid and all(r.get('page') in text_pages for r in row.get('source_rects', [])):
+            safe.append(row)
+        else:
+            rejected.append({'reason':'unsafe_transaction_fields', 'source_rects':row.get('source_rects', [])})
+    if not safe:
+        return None
+    result['transactions'] = safe
+    result.setdefault('unresolved_regions', []).extend(rejected)
+    result['draft'] = True
+    result['accepted'] = False
+    return result

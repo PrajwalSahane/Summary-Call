@@ -1,0 +1,13 @@
+{
+  "name": "accounting-ops-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "lint": "node --check app.js && node --check format.js && node --check scripts/dev.mjs && node --check scripts/build.mjs",
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/build.mjs"
+  },
+  "engines": { "node": ">=24" }
+}

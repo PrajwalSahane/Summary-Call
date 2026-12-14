@@ -332,7 +332,7 @@ class SettingsDialog:
             ("Tally URL", "tally_url", s.tally_url),
             ("Bridge host", "bridge_host", s.bridge_host),
             ("Bridge port", "bridge_port", str(s.bridge_port)),
-            ("Bridge token (optional)", "bridge_token", s.bridge_token),
+            ("Pairing token (required)", "bridge_token", s.bridge_token),
             ("Default company hint", "default_company", s.default_company),
         ]
         self._entries: dict[str, tk.Entry] = {}
@@ -378,6 +378,11 @@ class SettingsDialog:
             start_on_login=self._login_var.get(),
             auto_start_bridge=self._auto_var.get(),
         )
+        try:
+            new_settings.apply_env()
+        except ValueError as exc:
+            messagebox.showerror('Settings', str(exc), parent=self.win)
+            return
         save_settings(new_settings)
         sync_start_on_login(new_settings)
         new_settings.apply_env()

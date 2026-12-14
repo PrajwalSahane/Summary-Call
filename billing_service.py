@@ -373,9 +373,25 @@ async def reconcile_changes(db_pool):
 
 
 async def worker_once():
-    db_pool = await pool()
-    await ent.maintenance(db_pool)
-    await reconcile_changes(db_pool)
+    db_pool=await pool()
+    async with db_pool.acquire() as conn:
+        if await conn.fetchval('SELECT mutations_paused FROM operation_control WHERE id=1'):
+            return
+    from accounting.operations import duty
+    from accounting.mailer import drain
+    from accounting.retention import cleanup
+    await asyncio.gather(
+        duty(db_pool,'source_maintenance',lambda: ent.maintenance(db_pool)),
+        duty(db_pool,'draft_retention',lambda: cleanup(db_pool)),
+        duty(db_pool,'subscription_changes',lambda: reconcile_changes(db_pool)),
+        duty(db_pool,'mail_delivery',lambda: drain(db_pool)),
+        duty(db_pool,'webhook_delivery',lambda: _process_webhooks(db_pool)),
+        duty(db_pool,'checkout_reconciliation',lambda: _reconcile_checkouts(db_pool)),
+        duty(db_pool,'seat_enforcement',lambda: _enforce_all_seats(db_pool)),
+    )
+
+
+async def _process_webhooks(db_pool):
     # Each delivery is claimed transactionally; duplicate workers cannot fulfill it twice.
     for _ in range(25):
         async with db_pool.acquire() as conn:
@@ -390,6 +406,9 @@ async def worker_once():
                 except Exception as exc:
                     logger.warning('billing_event_failed event=%s error_type=%s', row['id'], type(exc).__name__)
                     await conn.execute("UPDATE billing_webhooks SET attempts=attempts+1,state=CASE WHEN attempts>=7 THEN 'review' ELSE 'pending' END,next_attempt=NOW()+INTERVAL '5 minutes',error=$2 WHERE id=$1", row['id'], type(exc).__name__)
+
+
+async def _reconcile_checkouts(db_pool):
     async with db_pool.acquire() as conn:
         ids = await conn.fetch("SELECT id,firm_id FROM billing_checkouts WHERE attempts<8 AND state IN ('creating','pending','uncertain','paid') AND (checked_at IS NULL OR checked_at < NOW()-CASE WHEN state='paid' THEN INTERVAL '1 day' ELSE INTERVAL '5 minutes' END) ORDER BY checked_at NULLS FIRST LIMIT 25")
     for item in ids:
@@ -406,6 +425,9 @@ async def worker_once():
                 except Exception as exc:
                     logger.warning('billing_reconciliation_failed intent=%s error_type=%s', item['id'], type(exc).__name__)
                     await conn.execute('UPDATE billing_checkouts SET attempts=attempts+1,checked_at=NOW() WHERE id=$1', item['id'])
+
+
+async def _enforce_all_seats(db_pool):
     async with db_pool.acquire() as conn:
         # Every plan allows at least one seat. Only teams can need suspension;
         # enforce_seats still verifies the authoritative entitlement under lock.
@@ -421,6 +443,10 @@ async def worker():
     while True:
         try:
             await worker_once()
+            from accounting.operations import record, monitor
+            db_pool = await pool()
+            await record(db_pool,'billing_worker')
+            await monitor(db_pool)
         except Exception as exc:
             logger.error('billing_worker_failed error_type=%s', type(exc).__name__)
         await asyncio.sleep(30)

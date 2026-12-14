@@ -1,0 +1,47 @@
+{
+  "source_sha256": "21ebade76538ab5f7a99c90470c24fda0571867aecac5030858de310f20cdc81",
+  "prompt_version": "compact-structure-v4",
+  "model": "google/gemma-4-31b-it",
+  "provenance": "Observed live response from the authorized 2026-09-21 verification; classification only, no source values",
+  "classification": {
+    "layouts": {
+      "l0": {
+        "columns": {
+          "c0": "date",
+          "c1": "value_date",
+          "c2": "reference",
+          "c3": "description",
+          "c4": "auxiliary",
+          "c5": "debit",
+          "c6": "credit",
+          "c7": "balance"
+        },
+        "convention": "split",
+        "date_order": "mixed",
+        "number_format": "decimal_dot"
+      }
+    },
+    "documents": {
+      "d0": {
+        "field": "opening_balance",
+        "scope": "document"
+      },
+      "d1": {
+        "field": "closing_balance",
+        "scope": "document"
+      },
+      "d2": {
+        "field": "period",
+        "scope": "document"
+      },
+      "d3": {
+        "field": "account_number",
+        "scope": "document"
+      },
+      "d4": {
+        "field": "currency",
+        "scope": "document"
+      }
+    }
+  }
+}

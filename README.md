@@ -4,7 +4,7 @@ Accounting automation for [godvalley.ai](https://godvalley.ai).
 
 FastAPI/PostgreSQL application with a React frontend and a local Windows bridge for Tally.
 
-The initial release supports bank statement processing, review/editing, export and Tally posting. Company/ledger setup, authentication, team access and secure billing support this workflow. See [bank-only release scope](Docs/BANK_ONLY_RELEASE.md).
+The initial release supports bank statement processing, review/editing, export and Tally posting. Company/ledger setup, authentication, team access and secure billing support this workflow. Research notes and extraction experiments live under `research/` and are not part of the application package or the default test run.
 
 ## Development
 

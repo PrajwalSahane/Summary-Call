@@ -17,21 +17,21 @@ import security
 
 
 @pytest_asyncio.fixture
-async def api(monkeypatch):
+async def api(monkeypatch,billing_db):
     monkeypatch.setenv('PYTHON_DOTENV_DISABLED', '1')
-    monkeypatch.setenv('DATABASE_URL', 'postgresql://unused:unused@127.0.0.1:1/never-connect')
     monkeypatch.setenv('GOOGLE_API_KEY', 'synthetic-never-used')
     monkeypatch.setenv('APP_SECRET_KEY', 'synthetic-boundary-secret-' * 3)
     monkeypatch.setenv('APP_ENV', 'test')
     monkeypatch.setenv('RENDER', 'false')
     main = importlib.import_module('main')
+    monkeypatch.setattr(main, "accounting_pool", AsyncMock(return_value=billing_db.pool))
     billing = main.billing_service
     user = dict(id=11, firm_id=7, email='qa@gmail.com', first_name='QA', last_name='User',
-                role='admin', is_active=1, session_version=0, google_sub=None)
+                role='admin', is_active=1, session_version=0, google_sub=None,email_verified_at="verified")
     monkeypatch.setattr(main.database, 'get_user_by_id', AsyncMock(side_effect=lambda _: dict(user)))
     monkeypatch.setattr(main.database, 'get_user_by_google_sub', AsyncMock(return_value=None))
     monkeypatch.setattr(main.database, 'get_user_by_email_only', AsyncMock(side_effect=lambda _: dict(user)))
-    monkeypatch.setattr(main.database, 'link_google_sub', AsyncMock(return_value={'ok': True}))
+    monkeypatch.setattr(main.database, 'link_google_sub', AsyncMock(side_effect=AssertionError('Unsafe legacy linking')),raising=False)
     monkeypatch.setattr(main.database, 'consume_auth_attempt', AsyncMock(return_value=1))
     monkeypatch.setattr(main.database, 'get_firm', AsyncMock(return_value={'name': 'QA', 'invite_code': 'synthetic'}))
     monkeypatch.setattr(main, 'GOOGLE_CLIENT_ID', 'synthetic-client')
@@ -53,7 +53,7 @@ async def api(monkeypatch):
 
 
 def headers(api):
-    return {'Authorization': 'Bearer ' + security.create_access_token(api.user['id'], api.user['email'])}
+    return {'Authorization': 'Bearer ' + security.create_access_token(api.user['id'], api.user['email'],session_id='00000000-0000-0000-0000-000000000011')}
 
 
 @pytest.mark.parametrize('route,helper', [('/api/dashboard/stats', 'get_dashboard_stats'), ('/api/statements', 'list_statements'), ('/api/tally/status', 'get_tally_config')])
@@ -124,13 +124,13 @@ async def test_google_email_fallback_cannot_replace_linked_subject(api):
     api.main.database.link_google_sub.assert_not_called()
 
 
-async def test_google_email_link_requires_authoritative_domain(api):
+async def test_google_matching_email_never_links_without_fresh_password(api):
     api.claims['email'] = api.user['email'] = 'qa@third-party.invalid'
-    assert (await api.client.post('/api/auth/google', json={'id_token': 'synthetic'})).status_code == 403
+    assert (await api.client.post('/api/auth/google', json={'id_token': 'synthetic'})).status_code == 409
     api.main.database.link_google_sub.assert_not_called()
     api.claims['hd'] = 'third-party.invalid'
-    assert (await api.client.post('/api/auth/google', json={'id_token': 'synthetic'})).status_code == 200
-    api.main.database.link_google_sub.assert_awaited_once_with(11, 'google-original')
+    assert (await api.client.post('/api/auth/google', json={'id_token': 'synthetic'})).status_code == 409
+    api.main.database.link_google_sub.assert_not_called()
 
 
 async def test_google_does_not_link_suspended_account(api):
@@ -224,13 +224,6 @@ async def test_atomic_team_seats_google_links_and_manual_entries(monkeypatch):
         assert sum('seat limit' in result.get('error', '') for result in results) == 7
         async with pool.acquire() as conn:
             assert await conn.fetchval('SELECT COUNT(*) FROM users WHERE firm_id=$1', firm) == 2
-        links = await asyncio.gather(*[database.link_google_sub(owner, f'owner-google-{n}') for n in range(2)])
-        assert sum(result.get('ok') is True for result in links) == 1
-        assert sum('error' in result for result in links) == 1
-        async with pool.acquire() as conn:
-            await conn.execute('UPDATE users SET is_active=0 WHERE id=$1', owner)
-        assert 'error' in await database.link_google_sub(owner, 'owner-google-0')
-        await database.update_user_access(owner, is_active=1)
         async with pool.acquire() as conn:
             other_firm = await conn.fetchval("INSERT INTO firms(name,invite_code) VALUES('Other QA','OTHERQA') RETURNING id")
             await conn.execute("UPDATE tally_config SET host='legacy-private-host',connected=1 WHERE id=1")

@@ -1,0 +1,68 @@
+{
+  "source_sha256": "21ebade76538ab5f7a99c90470c24fda0571867aecac5030858de310f20cdc81",
+  "prompt_version": "compact-structure-v6",
+  "model": "google/gemma-4-31b-it",
+  "provenance": "Observed live response from the authorized synthetic/public corpus verification; classifications only, no source values",
+  "classification": {
+    "layouts": {
+      "l0": {
+        "columns": {
+          "c0": "date",
+          "c1": "value_date",
+          "c2": "reference",
+          "c3": "description",
+          "c4": "auxiliary",
+          "c5": "debit",
+          "c6": "credit",
+          "c7": "balance"
+        },
+        "groups": null,
+        "convention": "split",
+        "date_order": "mixed",
+        "number_format": "decimal_dot"
+      }
+    },
+    "documents": {
+      "d0": {
+        "field": "opening_balance",
+        "scope": "document",
+        "value_pieces": null
+      },
+      "d1": {
+        "field": "closing_balance",
+        "scope": "document",
+        "value_pieces": null
+      },
+      "d2": {
+        "field": "period",
+        "scope": "document",
+        "value_pieces": null
+      },
+      "d3": {
+        "field": "account_number",
+        "scope": "document",
+        "value_pieces": null
+      },
+      "d4": {
+        "field": "currency",
+        "scope": "document",
+        "value_pieces": null
+      },
+      "d5": {
+        "field": "disclosure",
+        "scope": "page",
+        "value_pieces": null
+      },
+      "d6": {
+        "field": "disclosure",
+        "scope": "page",
+        "value_pieces": null
+      },
+      "d7": {
+        "field": "disclosure",
+        "scope": "page",
+        "value_pieces": null
+      }
+    }
+  }
+}

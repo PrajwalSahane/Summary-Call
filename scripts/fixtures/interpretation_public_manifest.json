@@ -1,0 +1,1337 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-09-19",
+  "purpose": "Public digital bank-statement interpretation audit",
+  "requested_target_pdfs": 20,
+  "requested_min_layout_families": 10,
+  "unseen_public_pdfs": 0,
+  "unseen_layout_families": 0,
+  "shortfall_reason": "The existing public corpus already contains the legally reusable candidates found. New search hits were duplicates, image-only datasets, unsupported documents, or private/redacted material. Existing samples are retained for audit evidence and are explicitly not fresh holdout data.",
+  "holdout_freeze": {
+    "families": [
+      "AyonPal_astra",
+      "AyonPal_meridian",
+      "AyonPal_northstar",
+      "Bankstatemently_bsb-001",
+      "Bankstatemently_bsb-002"
+    ],
+    "status": "frozen_for_future_tuning",
+    "fresh_unseen": false,
+    "note": "Prospective freeze only; files were previously inspected."
+  },
+  "scorer_contract": "scripts.benchmark_statements._manifest_records resolves paths relative to this manifest; AyonPal gold is inline.",
+  "records": [
+    {
+      "id": "agami-Digital_Type1-00001",
+      "path": "../../Docs/public-bank-statements/01-indian-digital/type1/agami-type1-00001.pdf",
+      "source": "agami",
+      "source_revision": "e921370fcd61cdeeb25a55fa34e476dfabf18be8",
+      "url": "https://huggingface.co/datasets/AgamiAI/Indian-Bank-Statements/resolve/e921370fcd61cdeeb25a55fa34e476dfabf18be8/train/India_Bank_Statement_Digital_Type1/00001.pdf?download=true",
+      "license": "Apache-2.0",
+      "sha256": "21ebade76538ab5f7a99c90470c24fda0571867aecac5030858de310f20cdc81",
+      "pages": 6,
+      "family": "Agami_Type1",
+      "statement_group": "agami:Type1:00001",
+      "language": "English",
+      "currency": "INR",
+      "account_scope": "single synthetic business current account",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "ai",
+      "split": "dev",
+      "purpose": "extraction",
+      "gold_availability": "publisher_json_untrusted",
+      "gold_note": "Publisher JSON exists, but independent printed-balance audit found source-label defects and running-balance mismatches.",
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/01-indian-digital/type1/agami-type1-00001.pdf",
+        "gold_source": null
+      }
+    },
+    {
+      "id": "agami-Digital_Type2-00001",
+      "path": "../../Docs/public-bank-statements/01-indian-digital/type2/agami-type2-00001.pdf",
+      "source": "agami",
+      "source_revision": "e921370fcd61cdeeb25a55fa34e476dfabf18be8",
+      "url": "https://huggingface.co/datasets/AgamiAI/Indian-Bank-Statements/resolve/e921370fcd61cdeeb25a55fa34e476dfabf18be8/train/India_Bank_Statement_Digital_Type2/00001.pdf?download=true",
+      "license": "Apache-2.0",
+      "sha256": "299952226bf640e2846bb72503fa1bc59a7cae1d2e4c39b1ea7912fad76795dd",
+      "pages": 6,
+      "family": "Agami_Type2",
+      "statement_group": "agami:Type2:00001",
+      "language": "English",
+      "currency": "INR",
+      "account_scope": "single synthetic business current account",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "ai",
+      "split": "dev",
+      "purpose": "extraction",
+      "gold_availability": "publisher_json_untrusted",
+      "gold_note": "Publisher JSON exists, but independent printed-balance audit found source-label defects and running-balance mismatches.",
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/01-indian-digital/type2/agami-type2-00001.pdf",
+        "gold_source": null
+      }
+    },
+    {
+      "id": "ayonpal-astra-premier-checking-jan-2026",
+      "path": "../../Docs/public-bank-statements/03-independent-indian-samples/astra-premier-checking-jan-2026.pdf",
+      "source": "ayonpal",
+      "source_revision": "c781b5fd41126dedc124dd9e5bc80016038bea5b",
+      "url": "https://raw.githubusercontent.com/AyonPal/bank-statement-pdf-parser/c781b5fd41126dedc124dd9e5bc80016038bea5b/samples/pdfs/astra-premier-checking-jan-2026.pdf",
+      "license": "MIT",
+      "sha256": "b2af994b5ad69f65ff564f3ea6fd41bd937cea371d7a112fce9d269124e9bc10",
+      "pages": 1,
+      "family": "AyonPal_astra",
+      "statement_group": "ayonpal:astra-premier-checking-jan-2026",
+      "language": "English",
+      "currency": "INR",
+      "account_scope": "single synthetic account",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "local",
+      "split": "holdout",
+      "purpose": "extraction",
+      "gold_availability": "independent_row_gold",
+      "gold_status": "field_text_and_arithmetic_checked_geometry_partial",
+      "gold_transaction_count": 10,
+      "gold_fields": [
+        "date",
+        "description",
+        "amount",
+        "direction",
+        "balance",
+        "reference_number",
+        "page_number",
+        "source_rects"
+      ],
+      "gold": {
+        "rows": [
+          {
+            "date": "03/01/2026",
+            "description": "NEFT SALARY CREDIT JAN 2026 ACME ANALYTICS PRIVATE LTD UTR N345601230198",
+            "amount": "120000.00",
+            "direction": "Deposit",
+            "balance": "204913.55",
+            "reference_number": "UTR N345601230198",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.080678,
+                "y": 0.447296,
+                "w": 0.878602,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "04/01/2026",
+            "description": "UPI/DR/FRESHMART INDIRANAGAR VPA freshmart@okicici UTR 600412309876",
+            "amount": "2164.75",
+            "direction": "Withdrawal",
+            "balance": "202748.80",
+            "reference_number": "UTR 600412309876",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.080678,
+                "y": 0.497182,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "05/01/2026",
+            "description": "ACH/DR/HOME RENT JANUARY BENEFICIARY S K PRADHAN REF MANDATE 90482011",
+            "amount": "38000.00",
+            "direction": "Withdrawal",
+            "balance": "164748.80",
+            "reference_number": "REF MANDATE 90482011",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.080678,
+                "y": 0.547068,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "08/01/2026",
+            "description": "IMPS/DR/CITYCAB MOBILITY MOBILE 98XXXXXX41 RRN 600812340210",
+            "amount": "486.00",
+            "direction": "Withdrawal",
+            "balance": "164262.80",
+            "reference_number": "RRN 600812340210",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.080678,
+                "y": 0.596954,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "09/01/2026",
+            "description": "POS/DR/THE READING ROOM CARD XX4821 AUTH 445921",
+            "amount": "1249.00",
+            "direction": "Withdrawal",
+            "balance": "163013.80",
+            "reference_number": "AUTH 445921",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.080678,
+                "y": 0.64684,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "12/01/2026",
+            "description": "UPI/DR/BLUEBOTTLE COFFEE VPA bluebottle@oksbi UTR 601212347888",
+            "amount": "372.00",
+            "direction": "Withdrawal",
+            "balance": "162641.80",
+            "reference_number": "UTR 601212347888",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.080678,
+                "y": 0.696726,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "17/01/2026",
+            "description": "NEFT/CR/FREELANCE PROJECT CLIENT NORTHBRIDGE STUDIO UTR N348800443210",
+            "amount": "18750.00",
+            "direction": "Deposit",
+            "balance": "181391.80",
+            "reference_number": "UTR N348800443210",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.080678,
+                "y": 0.746612,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "21/01/2026",
+            "description": "UPI/DR/BESANT TECH PARKING VPA parking@okhdfc UTR 602112349901",
+            "amount": "120.00",
+            "direction": "Withdrawal",
+            "balance": "181271.80",
+            "reference_number": "UTR 602112349901",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.080678,
+                "y": 0.796498,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "24/01/2026",
+            "description": "ATM/DR/CASH WITHDRAWAL INDIRANAGAR 100 FT ROAD TXN 4821042017",
+            "amount": "5000.00",
+            "direction": "Withdrawal",
+            "balance": "176271.80",
+            "reference_number": "TXN 4821042017",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.080678,
+                "y": 0.846384,
+                "w": 0.854654,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "31/01/2026",
+            "description": "SIP/DR/INDEX FUND MANDATE FOLIO 1842205 AUTO DEBIT REF 73190",
+            "amount": "77028.81",
+            "direction": "Withdrawal",
+            "balance": "99242.99",
+            "reference_number": "REF 73190",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.067231,
+                "y": 1,
+                "w": 0.907624,
+                "h": 0.065327
+              }
+            ]
+          }
+        ],
+        "meta": {
+          "bank_name": "Astra National Bank",
+          "account_number": "XXXXXX4821",
+          "transaction_count": 10
+        }
+      },
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/03-independent-indian-samples/astra-premier-checking-jan-2026.pdf",
+        "rendered_pages": [
+          "/tmp/accounting-statement-corpus/rendered/interpretation-public/astra-premier-checking-jan-2026-1.png"
+        ],
+        "gold_source": "scripts/fixtures/independent_statement_labels.json",
+        "gold_case_id": "astra-premier-checking-jan-2026",
+        "geometry_status": "unverified_bottom_boundary",
+        "gold_note": "Astra final printed debit/balance overlap remains unresolved; do not treat its geometry as fully verified."
+      }
+    },
+    {
+      "id": "ayonpal-meridian-salary-account-feb-2026",
+      "path": "../../Docs/public-bank-statements/03-independent-indian-samples/meridian-salary-account-feb-2026.pdf",
+      "source": "ayonpal",
+      "source_revision": "c781b5fd41126dedc124dd9e5bc80016038bea5b",
+      "url": "https://raw.githubusercontent.com/AyonPal/bank-statement-pdf-parser/c781b5fd41126dedc124dd9e5bc80016038bea5b/samples/pdfs/meridian-salary-account-feb-2026.pdf",
+      "license": "MIT",
+      "sha256": "f64e4bfb540ceafb5a5d276cd44a40b85addd244a0bb666968e7d865a3a521e8",
+      "pages": 2,
+      "family": "AyonPal_meridian",
+      "statement_group": "ayonpal:meridian-salary-account-feb-2026",
+      "language": "English",
+      "currency": "INR",
+      "account_scope": "single synthetic account",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "local",
+      "split": "holdout",
+      "purpose": "extraction",
+      "gold_availability": "independent_row_gold",
+      "gold_status": "field_text_and_arithmetic_checked_geometry_partial",
+      "gold_transaction_count": 20,
+      "gold_fields": [
+        "date",
+        "description",
+        "amount",
+        "direction",
+        "balance",
+        "reference_number",
+        "page_number",
+        "source_rects"
+      ],
+      "gold": {
+        "rows": [
+          {
+            "date": "01/02/2026",
+            "description": "UPI/DR/URBAN GROCERS POWAI VPA urbangrocers@okaxis UTR 610112100111",
+            "amount": "1126.40",
+            "direction": "Withdrawal",
+            "balance": "30715.70",
+            "reference_number": "UTR 610112100111",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.081938,
+                "y": 0.457095,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "03/02/2026",
+            "description": "NEFT CR PAYROLL FEB 2026 SKYLINE HEALTH SYSTEMS UTR N441210090021",
+            "amount": "92000.00",
+            "direction": "Deposit",
+            "balance": "122715.70",
+            "reference_number": "UTR N441210090021",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.081938,
+                "y": 0.506981,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "04/02/2026",
+            "description": "UPI/DR/HOUSE OF DOSA VPA houseofdosa@okicici UTR 610412101876",
+            "amount": "284.00",
+            "direction": "Withdrawal",
+            "balance": "122431.70",
+            "reference_number": "UTR 610412101876",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.081938,
+                "y": 0.556867,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "05/02/2026",
+            "description": "ACH/DR/CARD BILL AUTOPAY MERIDIAN VISA SIGNATURE REF AUTOPAY 100221",
+            "amount": "21432.20",
+            "direction": "Withdrawal",
+            "balance": "100999.50",
+            "reference_number": "REF AUTOPAY 100221",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.081938,
+                "y": 0.606753,
+                "w": 0.852157,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "10/02/2026",
+            "description": "POS/DR/BOOKHUB ONLINE CARD XX1067 AUTH 920144",
+            "amount": "1845.00",
+            "direction": "Withdrawal",
+            "balance": "99154.50",
+            "reference_number": "AUTH 920144",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.081938,
+                "y": 0.656639,
+                "w": 0.852157,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "11/02/2026",
+            "description": "IMPS/DR/POWERGRID BILLPAY CUSTOMER ID 00384211 RRN 611112103760",
+            "amount": "3102.00",
+            "direction": "Withdrawal",
+            "balance": "96052.50",
+            "reference_number": "RRN 611112103760",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.081938,
+                "y": 0.706525,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "16/02/2026",
+            "description": "UPI/DR/METRO CARD RELOAD VPA metrorail@oksbi UTR 611612109001",
+            "amount": "500.00",
+            "direction": "Withdrawal",
+            "balance": "95552.50",
+            "reference_number": "UTR 611612109001",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.081938,
+                "y": 0.756411,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "21/02/2026",
+            "description": "NEFT/CR/TRAVEL REIMBURSEMENT SKYLINE HEALTH SYSTEMS UTR N441210190112",
+            "amount": "4780.00",
+            "direction": "Deposit",
+            "balance": "100332.50",
+            "reference_number": "UTR N441210190112",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.081938,
+                "y": 0.806297,
+                "w": 0.852157,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "24/02/2026",
+            "description": "ATM/DR/CASH WITHDRAWAL HIRANANDANI ATM 04 TXN 1067240241",
+            "amount": "10000.00",
+            "direction": "Withdrawal",
+            "balance": "90332.50",
+            "reference_number": "TXN 1067240241",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.081938,
+                "y": 0.856183,
+                "w": 0.852157,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "27/02/2026",
+            "description": "UPI/DR/RENT SPLIT TRANSFER VPA roomshare@okhdfc UTR 612712110451",
+            "amount": "21428.00",
+            "direction": "Withdrawal",
+            "balance": "68904.50",
+            "reference_number": "UTR 612712110451",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.067231,
+                "y": 1,
+                "w": 0.907624,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "02/03/2026",
+            "description": "NEFT CR PAYROLL MAR 2026 SKYLINE HEALTH SYSTEMS UTR N441310090044",
+            "amount": "92000.00",
+            "direction": "Deposit",
+            "balance": "160904.50",
+            "reference_number": "UTR N441310090044",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.081938,
+                "y": 0.452641,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "03/03/2026",
+            "description": "UPI/DR/APARTMENT RENT VPA lessor@okhdfc UTR 620312000221",
+            "amount": "28500.00",
+            "direction": "Withdrawal",
+            "balance": "132404.50",
+            "reference_number": "UTR 620312000221",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.081938,
+                "y": 0.502527,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "05/03/2026",
+            "description": "POS/DR/FINE FOODS MARKET CARD XX1067 AUTH 921108",
+            "amount": "1842.00",
+            "direction": "Withdrawal",
+            "balance": "130562.50",
+            "reference_number": "AUTH 921108",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.081938,
+                "y": 0.552413,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "07/03/2026",
+            "description": "UPI/DR/CLOUD KITCHEN DINNER VPA cloudkitchen@okicici UTR 620712001305",
+            "amount": "612.40",
+            "direction": "Withdrawal",
+            "balance": "129950.10",
+            "reference_number": "UTR 620712001305",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.081938,
+                "y": 0.602299,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "09/03/2026",
+            "description": "IMPS/DR/ELECTRICITY BILLPAY CUSTOMER ID 8842012 RRN 620912001882",
+            "amount": "2978.00",
+            "direction": "Withdrawal",
+            "balance": "126972.10",
+            "reference_number": "RRN 620912001882",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.081938,
+                "y": 0.652185,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "12/03/2026",
+            "description": "POS/DR/BOOKLOFT STORE CARD XX1067 AUTH 931442",
+            "amount": "1230.00",
+            "direction": "Withdrawal",
+            "balance": "125742.10",
+            "reference_number": "AUTH 931442",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.081938,
+                "y": 0.702071,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "15/03/2026",
+            "description": "NEFT/CR/TRAINING REIMBURSEMENT SKYLINE HEALTH SYSTEMS UTR N441315190554",
+            "amount": "3650.00",
+            "direction": "Deposit",
+            "balance": "129392.10",
+            "reference_number": "UTR N441315190554",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.081938,
+                "y": 0.751957,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "19/03/2026",
+            "description": "UPI/DR/ESSENCE WELLNESS VPA essence@oksbi UTR 621912004108",
+            "amount": "980.00",
+            "direction": "Withdrawal",
+            "balance": "128412.10",
+            "reference_number": "UTR 621912004108",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.081938,
+                "y": 0.801843,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "24/03/2026",
+            "description": "ATM/DR/CASH WITHDRAWAL POWAI GALLERIA ATM 02 TXN 1067240324",
+            "amount": "8000.00",
+            "direction": "Withdrawal",
+            "balance": "120412.10",
+            "reference_number": "TXN 1067240324",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.081938,
+                "y": 0.851729,
+                "w": 0.855562,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "29/03/2026",
+            "description": "SIP/DR/FLEXI CAP FUND FOLIO 3108842 AUTO DEBIT REF 99121",
+            "amount": "15000.00",
+            "direction": "Withdrawal",
+            "balance": "105412.10",
+            "reference_number": "REF 99121",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.067231,
+                "y": 1,
+                "w": 0.907624,
+                "h": 0.065327
+              }
+            ]
+          }
+        ],
+        "meta": {
+          "bank_name": "Meridian Urban Bank",
+          "account_number": "XXXXXX1067",
+          "transaction_count": 20
+        }
+      },
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/03-independent-indian-samples/meridian-salary-account-feb-2026.pdf",
+        "rendered_pages": [
+          "/tmp/accounting-statement-corpus/rendered/interpretation-public/meridian-salary-account-feb-2026-1.png",
+          "/tmp/accounting-statement-corpus/rendered/interpretation-public/meridian-salary-account-feb-2026-2.png"
+        ],
+        "gold_source": "scripts/fixtures/independent_statement_labels.json",
+        "gold_case_id": "meridian-salary-account-feb-2026",
+        "geometry_status": "unverified_bottom_boundary",
+        "gold_note": "Final row on each page has a rectangle extending below the page boundary; geometry remains unverified."
+      }
+    },
+    {
+      "id": "ayonpal-northstar-business-current-mar-2026",
+      "path": "../../Docs/public-bank-statements/03-independent-indian-samples/northstar-business-current-mar-2026.pdf",
+      "source": "ayonpal",
+      "source_revision": "c781b5fd41126dedc124dd9e5bc80016038bea5b",
+      "url": "https://raw.githubusercontent.com/AyonPal/bank-statement-pdf-parser/c781b5fd41126dedc124dd9e5bc80016038bea5b/samples/pdfs/northstar-business-current-mar-2026.pdf",
+      "license": "MIT",
+      "sha256": "0664acc0372d0532f7f91b26b1c58a005791bc02dc4b1db90fb8d2974c4cdfe5",
+      "pages": 3,
+      "family": "AyonPal_northstar",
+      "statement_group": "ayonpal:northstar-business-current-mar-2026",
+      "language": "English",
+      "currency": "INR",
+      "account_scope": "single synthetic account",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "local",
+      "split": "holdout",
+      "purpose": "extraction",
+      "gold_availability": "independent_row_gold",
+      "gold_status": "field_text_arithmetic_and_geometry_checked",
+      "gold_transaction_count": 24,
+      "gold_fields": [
+        "date",
+        "description",
+        "amount",
+        "direction",
+        "balance",
+        "reference_number",
+        "page_number",
+        "source_rects"
+      ],
+      "gold": {
+        "rows": [
+          {
+            "date": "02/03/2026",
+            "description": "RTGS/CR/CLIENT MILESTONE 02 AURELIA RETAIL GROUP UTR H20260302001",
+            "amount": "180000.00",
+            "direction": "Deposit",
+            "balance": "428510.44",
+            "reference_number": "UTR H20260302001",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.076463,
+                "y": 0.433277,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "03/03/2026",
+            "description": "NEFT/DR/STUDIO RENT MARCH ORBIT COMMERCIAL SPACES UTR N20260303088",
+            "amount": "68000.00",
+            "direction": "Withdrawal",
+            "balance": "360510.44",
+            "reference_number": "UTR N20260303088",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.076463,
+                "y": 0.491181,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "07/03/2026",
+            "description": "UPI/DR/ADOBE CREATIVE CLOUD VPA adobebilling@okbiz UTR 620712000114",
+            "amount": "5999.00",
+            "direction": "Withdrawal",
+            "balance": "354511.44",
+            "reference_number": "UTR 620712000114",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.076463,
+                "y": 0.548193,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "11/03/2026",
+            "description": "ACH/DR/TEAM PAYROLL RUN PINEFRAME STAFF SALARY REF PAYRUN 2026-03",
+            "amount": "121500.00",
+            "direction": "Withdrawal",
+            "balance": "233011.44",
+            "reference_number": "REF PAYRUN 2026-03",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.076463,
+                "y": 0.606097,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "15/03/2026",
+            "description": "IMPS/DR/PRINTWORKS SUPPLIES MOBILE 99XXXXXX60 RRN 621512001909",
+            "amount": "8423.15",
+            "direction": "Withdrawal",
+            "balance": "224588.29",
+            "reference_number": "RRN 621512001909",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.076463,
+                "y": 0.664,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "18/03/2026",
+            "description": "NEFT/CR/WEBSITE RETAINER VISTA HOTELS INDIA UTR N20260318110",
+            "amount": "95000.00",
+            "direction": "Deposit",
+            "balance": "319588.29",
+            "reference_number": "UTR N20260318110",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.076463,
+                "y": 0.721013,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "22/03/2026",
+            "description": "POS/DR/COWORKING DAY PASS CARD XX7725 AUTH 541120",
+            "amount": "2600.00",
+            "direction": "Withdrawal",
+            "balance": "316988.29",
+            "reference_number": "AUTH 541120",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.076463,
+                "y": 0.778916,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "28/03/2026",
+            "description": "UPI/DR/CLIENT DINNER EXPENSE VPA bellevue@okaxis UTR 622812004470",
+            "amount": "2000.00",
+            "direction": "Withdrawal",
+            "balance": "314988.29",
+            "reference_number": "UTR 622812004470",
+            "page_number": 1,
+            "source_rects": [
+              {
+                "page": 1,
+                "x": 0.060508,
+                "y": 0.914576,
+                "w": 0.879032,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "01/04/2026",
+            "description": "RTGS/CR/CLIENT PHASE 02 AURELIA RETAIL GROUP UTR H20260401011",
+            "amount": "210000.00",
+            "direction": "Deposit",
+            "balance": "524988.29",
+            "reference_number": "UTR H20260401011",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.076463,
+                "y": 0.41457,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "03/04/2026",
+            "description": "NEFT/DR/STUDIO RENT APRIL ORBIT COMMERCIAL SPACES UTR N20260403082",
+            "amount": "68000.00",
+            "direction": "Withdrawal",
+            "balance": "456988.29",
+            "reference_number": "UTR N20260403082",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.076463,
+                "y": 0.471583,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "05/04/2026",
+            "description": "UPI/DR/SAAS BILLING STACK VPA toolsuite@okbiz UTR 630512009114",
+            "amount": "12480.00",
+            "direction": "Withdrawal",
+            "balance": "444508.29",
+            "reference_number": "UTR 630512009114",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.076463,
+                "y": 0.529486,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "08/04/2026",
+            "description": "ACH/DR/CONTRACTOR PAYOUT DESIGN OPERATIONS TEAM REF APR-PAYOUT-08",
+            "amount": "84000.00",
+            "direction": "Withdrawal",
+            "balance": "360508.29",
+            "reference_number": "REF APR-PAYOUT-08",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.076463,
+                "y": 0.587389,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "12/04/2026",
+            "description": "NEFT/CR/APP SUPPORT RETAINER VISTA HOTELS INDIA UTR N20260412151",
+            "amount": "95000.00",
+            "direction": "Deposit",
+            "balance": "455508.29",
+            "reference_number": "UTR N20260412151",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.076463,
+                "y": 0.644402,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "16/04/2026",
+            "description": "POS/DR/HARDWARE PROCUREMENT CARD XX7725 AUTH 611228",
+            "amount": "18920.44",
+            "direction": "Withdrawal",
+            "balance": "436587.85",
+            "reference_number": "AUTH 611228",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.076463,
+                "y": 0.702305,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "19/04/2026",
+            "description": "ATM/DR/PETTY CASH WITHDRAWAL BANJARA HILLS ATM 03 TXN 7725190419",
+            "amount": "5000.00",
+            "direction": "Withdrawal",
+            "balance": "431587.85",
+            "reference_number": "TXN 7725190419",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.076463,
+                "y": 0.760209,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "24/04/2026",
+            "description": "RTGS/CR/CONSULTING INVOICE HELIOS COMMERCE LTD UTR H20260424022",
+            "amount": "130000.00",
+            "direction": "Deposit",
+            "balance": "561587.85",
+            "reference_number": "UTR H20260424022",
+            "page_number": 2,
+            "source_rects": [
+              {
+                "page": 2,
+                "x": 0.060508,
+                "y": 0.914576,
+                "w": 0.879032,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "29/04/2026",
+            "description": "NEFT/DR/ADVANCE TAX PAYMENT CBDT E-TAX PORTAL UTR N20260429191",
+            "amount": "96500.00",
+            "direction": "Withdrawal",
+            "balance": "465087.85",
+            "reference_number": "UTR N20260429191",
+            "page_number": 3,
+            "source_rects": [
+              {
+                "page": 3,
+                "x": 0.076463,
+                "y": 0.41457,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "02/05/2026",
+            "description": "RTGS/CR/CLIENT ADVANCE MAY NOVA LIVING SPACES UTR H20260502005",
+            "amount": "175000.00",
+            "direction": "Deposit",
+            "balance": "640087.85",
+            "reference_number": "UTR H20260502005",
+            "page_number": 3,
+            "source_rects": [
+              {
+                "page": 3,
+                "x": 0.076463,
+                "y": 0.471583,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "05/05/2026",
+            "description": "ACH/DR/TEAM PAYROLL RUN PINEFRAME STAFF SALARY REF PAYRUN 2026-05",
+            "amount": "121500.00",
+            "direction": "Withdrawal",
+            "balance": "518587.85",
+            "reference_number": "REF PAYRUN 2026-05",
+            "page_number": 3,
+            "source_rects": [
+              {
+                "page": 3,
+                "x": 0.076463,
+                "y": 0.529486,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "09/05/2026",
+            "description": "POS/DR/COWORKING ANNUAL PASS CARD XX7725 AUTH 621901",
+            "amount": "14220.00",
+            "direction": "Withdrawal",
+            "balance": "504367.85",
+            "reference_number": "AUTH 621901",
+            "page_number": 3,
+            "source_rects": [
+              {
+                "page": 3,
+                "x": 0.076463,
+                "y": 0.587389,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "14/05/2026",
+            "description": "NEFT/CR/WEBSITE RETAINER MAY VISTA HOTELS INDIA UTR N20260514109",
+            "amount": "95000.00",
+            "direction": "Deposit",
+            "balance": "599367.85",
+            "reference_number": "UTR N20260514109",
+            "page_number": 3,
+            "source_rects": [
+              {
+                "page": 3,
+                "x": 0.076463,
+                "y": 0.644402,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "20/05/2026",
+            "description": "IMPS/DR/PRINT VENDOR SETTLEMENT MOBILE 99XXXXXX60 RRN 632012011904",
+            "amount": "7843.56",
+            "direction": "Withdrawal",
+            "balance": "591524.29",
+            "reference_number": "RRN 632012011904",
+            "page_number": 3,
+            "source_rects": [
+              {
+                "page": 3,
+                "x": 0.076463,
+                "y": 0.702305,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "25/05/2026",
+            "description": "NEFT/CR/TRAVEL REIMBURSEMENT CLIENT EVENT SETTLEMENT UTR N20260525146",
+            "amount": "12100.00",
+            "direction": "Deposit",
+            "balance": "603624.29",
+            "reference_number": "UTR N20260525146",
+            "page_number": 3,
+            "source_rects": [
+              {
+                "page": 3,
+                "x": 0.076463,
+                "y": 0.760209,
+                "w": 0.847122,
+                "h": 0.065327
+              }
+            ]
+          },
+          {
+            "date": "30/05/2026",
+            "description": "UPI/DR/CLIENT ENTERTAINMENT VPA bistro@okaxis UTR 633012014440",
+            "amount": "6250.00",
+            "direction": "Withdrawal",
+            "balance": "597374.29",
+            "reference_number": "UTR 633012014440",
+            "page_number": 3,
+            "source_rects": [
+              {
+                "page": 3,
+                "x": 0.060508,
+                "y": 0.914576,
+                "w": 0.879032,
+                "h": 0.065327
+              }
+            ]
+          }
+        ],
+        "meta": {
+          "bank_name": "Northstar Cooperative Bank",
+          "account_number": "XXXXXX7725",
+          "transaction_count": 24
+        }
+      },
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/03-independent-indian-samples/northstar-business-current-mar-2026.pdf",
+        "rendered_pages": [
+          "/tmp/accounting-statement-corpus/rendered/interpretation-public/northstar-business-current-mar-2026-1.png",
+          "/tmp/accounting-statement-corpus/rendered/interpretation-public/northstar-business-current-mar-2026-2.png",
+          "/tmp/accounting-statement-corpus/rendered/interpretation-public/northstar-business-current-mar-2026-3.png"
+        ],
+        "gold_source": "scripts/fixtures/independent_statement_labels.json",
+        "gold_case_id": "northstar-business-current-mar-2026",
+        "geometry_status": "verified"
+      }
+    },
+    {
+      "id": "bankstatemently-bsb-001",
+      "path": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-001-statement.pdf",
+      "source": "bankstatemently",
+      "source_revision": "dd6803b3e9e4d827a54ebbdbb3bee801dade5547",
+      "url": "https://raw.githubusercontent.com/bankstatemently/bank-statement-parsing-benchmark/dd6803b3e9e4d827a54ebbdbb3bee801dade5547/datasets/basic/bsb-001/bsb-001-statement.pdf",
+      "license": "MIT",
+      "sha256": "d3d5071b90a33272f31bab5c5660d78b2ae29d2c6e1720477f5e8b167f73e843",
+      "pages": 3,
+      "family": "Bankstatemently_bsb-001",
+      "statement_group": "bankstatemently:bsb-001",
+      "language": "English",
+      "currency": "SGD",
+      "account_scope": "single deposit account",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "reject",
+      "split": "holdout",
+      "purpose": "routing",
+      "gold_availability": "route_only",
+      "gold_note": "Unsupported current extraction scope; no INR row gold added.",
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-001-statement.pdf",
+        "gold_source": null
+      }
+    },
+    {
+      "id": "bankstatemently-bsb-002",
+      "path": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-002-statement.pdf",
+      "source": "bankstatemently",
+      "source_revision": "dd6803b3e9e4d827a54ebbdbb3bee801dade5547",
+      "url": "https://raw.githubusercontent.com/bankstatemently/bank-statement-parsing-benchmark/dd6803b3e9e4d827a54ebbdbb3bee801dade5547/datasets/basic/bsb-002/bsb-002-statement.pdf",
+      "license": "MIT",
+      "sha256": "3700a073ac1262173cbabbd5667cd3a59e04cf0b14e3a865ae25ce21089ab97d",
+      "pages": 4,
+      "family": "Bankstatemently_bsb-002",
+      "statement_group": "bankstatemently:bsb-002",
+      "language": "English",
+      "currency": "USD",
+      "account_scope": "credit card",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "reject",
+      "split": "holdout",
+      "purpose": "routing",
+      "gold_availability": "route_only",
+      "gold_note": "Unsupported current extraction scope; no INR row gold added.",
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-002-statement.pdf",
+        "gold_source": null
+      }
+    },
+    {
+      "id": "bankstatemently-bsb-003",
+      "path": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-003-statement.pdf",
+      "source": "bankstatemently",
+      "source_revision": "dd6803b3e9e4d827a54ebbdbb3bee801dade5547",
+      "url": "https://raw.githubusercontent.com/bankstatemently/bank-statement-parsing-benchmark/dd6803b3e9e4d827a54ebbdbb3bee801dade5547/datasets/basic/bsb-003/bsb-003-statement.pdf",
+      "license": "MIT",
+      "sha256": "4945bcda107e6d7845850e728b90c4dba1cb11de5a13356b0794df349e5527c2",
+      "pages": 3,
+      "family": "Bankstatemently_bsb-003",
+      "statement_group": "bankstatemently:bsb-003",
+      "language": "Dutch",
+      "currency": "EUR",
+      "account_scope": "single personal account",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "reject",
+      "split": "dev",
+      "purpose": "routing",
+      "gold_availability": "route_only",
+      "gold_note": "Unsupported current extraction scope; no INR row gold added.",
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-003-statement.pdf",
+        "gold_source": null
+      }
+    },
+    {
+      "id": "bankstatemently-bsb-004",
+      "path": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-004-statement.pdf",
+      "source": "bankstatemently",
+      "source_revision": "dd6803b3e9e4d827a54ebbdbb3bee801dade5547",
+      "url": "https://raw.githubusercontent.com/bankstatemently/bank-statement-parsing-benchmark/dd6803b3e9e4d827a54ebbdbb3bee801dade5547/datasets/basic/bsb-004/bsb-004-statement.pdf",
+      "license": "MIT",
+      "sha256": "67a5b862696fc06e675db53867be6fcc71a4ecc13998193e8b45e2cd63371051",
+      "pages": 5,
+      "family": "Bankstatemently_bsb-004",
+      "statement_group": "bankstatemently:bsb-004",
+      "language": "English/Chinese",
+      "currency": "HKD + foreign currency",
+      "account_scope": "multi-currency business portfolio",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "reject",
+      "split": "dev",
+      "purpose": "routing",
+      "gold_availability": "route_only",
+      "gold_note": "Unsupported current extraction scope; no INR row gold added.",
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-004-statement.pdf",
+        "gold_source": null
+      }
+    },
+    {
+      "id": "bankstatemently-bsb-005",
+      "path": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-005-statement.pdf",
+      "source": "bankstatemently",
+      "source_revision": "dd6803b3e9e4d827a54ebbdbb3bee801dade5547",
+      "url": "https://raw.githubusercontent.com/bankstatemently/bank-statement-parsing-benchmark/dd6803b3e9e4d827a54ebbdbb3bee801dade5547/datasets/basic/bsb-005/bsb-005-statement.pdf",
+      "license": "MIT",
+      "sha256": "a5cc2a7d210bc657c55b44ac159c5d10b2d71553f3646ce17a64051f918fd960",
+      "pages": 2,
+      "family": "Bankstatemently_bsb-005",
+      "statement_group": "bankstatemently:bsb-005",
+      "language": "French",
+      "currency": "CAD",
+      "account_scope": "single business account",
+      "text_layer": "digital",
+      "previously_counted": true,
+      "expected_route": "reject",
+      "split": "dev",
+      "purpose": "routing",
+      "gold_availability": "route_only",
+      "gold_note": "Unsupported current extraction scope; no INR row gold added.",
+      "audit_evidence": {
+        "source_pdf": "../../Docs/public-bank-statements/04-international-rejection-cases/bsb-005-statement.pdf",
+        "gold_source": null
+      }
+    }
+  ]
+}

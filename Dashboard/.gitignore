@@ -1,0 +1,12 @@
+var/
+frontend/dist/
+frontend/node_modules/
+.env
+__pycache__/
+.pytest_cache/
+
+# The parent repository ignores directories named tests.
+!tests/
+!tests/*.py
+!frontend/tests/
+!frontend/tests/*.js
