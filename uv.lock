@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13.15"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -146,14 +146,17 @@ dependencies = [
     { name = "google-genai" },
     { name = "httpx" },
     { name = "mistralai" },
+    { name = "onnxruntime" },
     { name = "opendataloader-pdf" },
     { name = "openpyxl" },
     { name = "pdfplumber" },
     { name = "pydantic" },
     { name = "pyjwt" },
     { name = "pymupdf" },
+    { name = "pypdfium2" },
     { name = "python-dotenv" },
     { name = "python-multipart" },
+    { name = "rapidocr" },
     { name = "razorpay" },
     { name = "uvicorn" },
     { name = "xlrd" },
@@ -183,6 +186,7 @@ requires-dist = [
     { name = "google-genai", specifier = ">=1.65.0" },
     { name = "httpx", specifier = ">=0.28.1,<0.29" },
     { name = "mistralai", specifier = ">=1.12.4" },
+    { name = "onnxruntime", specifier = "==1.30.0" },
     { name = "onnxruntime", marker = "extra == 'local-ocr'", specifier = "==1.30.0" },
     { name = "opendataloader-pdf", specifier = ">=0.1.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
@@ -190,9 +194,11 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyjwt", specifier = ">=2.10.0" },
     { name = "pymupdf", specifier = ">=1.24.0" },
+    { name = "pypdfium2", specifier = "==5.13.0" },
     { name = "pypdfium2", marker = "extra == 'local-ocr'", specifier = "==5.13.0" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
     { name = "python-multipart", specifier = ">=0.0.32,<0.1" },
+    { name = "rapidocr", specifier = "==3.9.2" },
     { name = "rapidocr", marker = "extra == 'local-ocr'", specifier = "==3.9.2" },
     { name = "razorpay", specifier = ">=2.0.1" },
     { name = "uvicorn", specifier = ">=0.41.0" },

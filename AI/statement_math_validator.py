@@ -215,8 +215,19 @@ def validate_and_autocorrect(transactions, summary=None, *, enable_autocorrect=F
                                                     for row in reconciliation['mismatches']),
                                        'count': len(source_activities)}
     failed = bool(unresolved) or any(check["ok"] is False for check in checks.values())
-    status = "FAILED" if failed else ("RECONCILED" if printed_summary is not None else "PASSED OK") \
-        if checks["closing_balance"]["ok"] is True else "PARTIAL"
+    printed_anchor = any(checks[name]["ok"] is True for name in ("opening_balance", "closing_balance", "total_debits", "total_credits") if name in checks)
+    chain_only = (not failed and txs and not printed_anchor
+                  and all(_to_decimal(_field(row, "Balance", "balance")) is not None for row in txs)
+                  and not unresolved)
+    if failed:
+        status = "FAILED"
+    elif chain_only:
+        # Exact running balances, but the statement prints no opening, closing or totals.
+        status = "BALANCES MATCH"
+    elif checks["closing_balance"]["ok"] is True:
+        status = "RECONCILED" if printed_summary is not None else "PASSED OK"
+    else:
+        status = "PARTIAL"
     checks["strict_rule"] = "exact_money_and_all_supplied_counts; closing_required_for_reconciled"
     report = {"validator_version": VALIDATOR_VERSION, "status": status,
               "rows_checked": reconciliation["rows_checked"], "auto_corrected_count": 0,

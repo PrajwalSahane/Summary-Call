@@ -25,13 +25,13 @@ def test_matching_summary_passes_financial_validation_but_preserves_source_revie
 
 
 @pytest.mark.parametrize('field', ['closing_balance', 'total_debits', 'total_credits'])
-def test_missing_summary_value_cannot_claim_a_pass(field):
+def test_one_missing_printed_total_does_not_demote_a_reconciled_statement(field):
     extraction = deepcopy(EXTRACTION)
     extraction['recipe']['summary_fields'][field]['status'] = 'not_found'
     report = validate_and_autocorrect(ROWS, {key: value for key, value in SUMMARY.items() if key != field})['report']
     bank_review.apply_extraction_checks(report, extraction)
-    assert report['status'] == 'PARTIAL'
-    assert report['checks']['summary_totals']['ok'] is None
+    assert report['status'] == 'PASSED OK'
+    assert report['checks']['summary_totals']['ok'] is True
 
 
 @pytest.mark.parametrize('summary', [{**SUMMARY, 'total_debits': '10.01'}, {**SUMMARY, 'transaction_count': 2}])

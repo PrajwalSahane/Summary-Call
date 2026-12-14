@@ -50,7 +50,7 @@ async def configured(path, config, timeout, trace_root):
     with tempfile.TemporaryDirectory(prefix='statement-config-') as directory:
         target = Path(directory)/'config.json'
         target.write_text(json.dumps(config))
-        return await _run_attempt(path, 'existing', timeout, config_path=target, trace_dir=trace_root)
+        return await _run_attempt(path, 'existing', timeout, allow_ocr=True, config_path=target, trace_dir=trace_root)
 
 
 async def generate_config(store, evidence, errors, phase, records):

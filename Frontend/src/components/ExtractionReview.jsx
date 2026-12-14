@@ -76,6 +76,24 @@ export default function ExtractionReview({ statementId, revision, onSource, onRe
     return <details className={`extraction-review${needsAttention || error ? ' needs-attention' : ''}`} aria-label="Statement checks">
         <summary>{error ? 'Could not check statement' : !review ? 'Checking statement…' : needsAttention ? review.open_count > 0 ? `${review.open_count} ${review.open_count === 1 ? 'item needs' : 'items need'} your attention` : 'Statement needs a check' : 'Statement checks complete'}<span>Check details</span></summary>
         {validationProblem && <p>{validationProblem}{' '}<button type="button" className="btn btn-ghost btn-sm" disabled={busy || recheckDisabled} onClick={onRecheck}>Check again</button></p>}
+        {review?.issues?.some(item => item.reason === 'confirm_balance_span' && !['resolved', 'superseded'].includes(item.state)) && <p>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={async () => {
+                const item = review.issues.find(issue => issue.reason === 'confirm_balance_span' && !['resolved', 'superseded'].includes(issue.state))
+                setBusy(true)
+                setError('')
+                try {
+                    const { data } = await bankReviewApi.resolveIssue(statementId, {
+                        expected_revision: review.revision, issue_id: item.id,
+                        resolution: 'source_reviewed', source_checked: true,
+                        reason: 'Every balance matches. Confirmed the first and last balance against the passbook or bank app.',
+                        transaction_ids: [],
+                    })
+                    setReview(data)
+                    await onReload()
+                } catch (err) { setError(err.response?.data?.detail || err.message || 'The balance confirmation could not be saved.') }
+                finally { setBusy(false) }
+            }}>Every balance matches; confirm first and last balance</button>
+        </p>}
         {onConfirmFormat && formatStatus === 'candidate' && <p>
             <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={async () => {
                 const note = window.prompt('Describe what you checked on this statement (at least 8 characters). Future statements with this layout can skip format review. This does not post vouchers.')

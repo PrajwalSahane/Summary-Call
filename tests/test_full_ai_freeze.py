@@ -31,14 +31,28 @@ async def test_failed_config_does_not_call_a_provider_without_a_key(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_over_page_cap_does_not_call_a_provider(monkeypatch):
+async def test_long_statement_is_chunked_and_local_ocr_is_not_skipped_for_length(monkeypatch):
     monkeypatch.setenv('OPENROUTER_API_KEY', 'synthetic-test-key')
     monkeypatch.setenv('OPENROUTER_MODEL', 'google/gemma-4-31b-it')
-    monkeypatch.setattr(document_ai, 'page_count', lambda path: 9)
-    provider = Mock(side_effect=AssertionError('Page cap must skip the provider'))
-    monkeypatch.setattr(document_ai.openrouter, 'request_json', provider)
-    assert await document_ai.try_extract('unused.pdf', '', 10) is None
-    provider.assert_not_called()
+    monkeypatch.setattr(document_ai, 'page_count', lambda path: 11)
+    monkeypatch.setattr(document_ai, '_split_pages', lambda path: ([b'p'] * 11, ['t'] * 11))
+    calls = []
+
+    async def complete(pages, markdowns, numbers, *, summary, cap, spent):
+        calls.append((summary, list(numbers)))
+        usage = {'prompt': 1, 'output': 1, 'thinking': 0}
+        if summary:
+            return {}, usage, spent
+        return {'transactions': [{
+            'page_number': numbers[0], 'date': '01/04/2026', 'description': 'Rent',
+            'amount': Decimal('1.00'), 'direction': 'Withdrawal', 'voucher_type': 'Payment',
+            'balance': Decimal('1.00')}]}, usage, spent
+
+    monkeypatch.setattr(document_ai, '_complete', complete)
+    monkeypatch.setattr('accounting.bank_extraction.apply_saved_ledger_mappings', AsyncMock())
+    result = await document_ai.try_extract('unused.pdf', 'Synthetic Bank', 10)
+    assert [pages for summary, pages in calls if not summary] == [list(range(1, 9)), [9, 10, 11]]
+    assert result['validation_report']['extraction']['page_count'] == 11
 
 
 def test_cost_cap_rejects_a_response_without_saving_it():

@@ -288,6 +288,10 @@ def _summary_line(words, columns):
     label = _cell([w for w in words if _center(w)[0] < financial_left]).lower().strip(' :')
     if re.fullmatch(r'(?:grand |page |cumulative |transaction |transactions |sub ?|period |statement )?totals?(?: for (?:the )?(?:page|period|statement))?', label):
         return 'total', label
+    # A final "Total <debit> <credit>" line has no separate label column.
+    unlabeled = re.fullmatch(r'total\s+(\S+)\s+(\S+)', _cell(words), re.I)
+    if unlabeled and parse_money(unlabeled.group(1)) is not None and parse_money(unlabeled.group(2)) is not None:
+        return 'total', 'total'
     if re.fullmatch(r'(?:opening|closing|brought forward|carried forward|balance brought forward|balance carried forward|balance b/f|balance c/f|b/f|c/f)(?: balance)?', label):
         return 'balance', label
     return None, label
@@ -305,7 +309,7 @@ def _summary_trace_line(text):
 
 
 def _read_rows(page, words, layout, page_number, scanned, *, prior_rows=(), period=None,
-               trace=None, row_offset=0):
+               trace=None, row_offset=0, printed_out=None):
     columns = layout['columns']
     inline = layout.get('inline_order') == ('date', 'description', 'amount', 'balance')
     body = [w for w in words if w['top'] >= layout['top'] - 1
@@ -475,9 +479,18 @@ def _read_rows(page, words, layout, page_number, scanned, *, prior_rows=(), peri
             trace.append({'page': page_number, 'kind': 'unresolved', 'classification': 'unassigned',
                           'owner': None, 'reason': reason, 'reasons': [reason],
                           'rect': _rect(remaining, page, page_number)})
+    printed = {}
     for kind, label, line in summary_lines:
         values = {name: parse_column_money(_cell([w for w in line if _inside(w, columns[name])]), name)
                   for name in ('debit', 'credit') if name in columns}
+        if kind == 'total' and (values.get('debit') is None or values.get('credit') is None):
+            unlabeled = re.fullmatch(r'total\s+(\S+)\s+(\S+)', _cell(line), re.I)
+            if unlabeled:
+                values['debit'] = parse_money(unlabeled.group(1))
+                values['credit'] = parse_money(unlabeled.group(2))
+        if kind == 'total' and values.get('debit') is not None and values.get('credit') is not None:
+            printed['total_debits'] = values['debit']
+            printed['total_credits'] = values['credit']
         if kind == 'total':
             scoped = result if label == 'page total' else [*prior_rows, *result]
             parsed = [_finish_fragment(r)[0] for r in scoped]
@@ -499,6 +512,8 @@ def _read_rows(page, words, layout, page_number, scanned, *, prior_rows=(), peri
             trace.append({'page': page_number, 'kind': kind, 'classification': 'summary',
                           'owner': None, 'reasons': [], 'label': label,
                           'rect': _rect(line, page, page_number)})
+    if printed_out is not None and printed:
+        printed_out.append(printed)
     return result, sorted(set(reasons)), prefix
 
 
@@ -517,9 +532,32 @@ def _summary_values(transactions, *, source_columns=False):
                 sign = 1 if reversal['column'] == 'debit' else -1
                 expected['debit_count'] += sign
                 expected['credit_count'] -= sign
-    if transactions:
+    if transactions and transactions[-1].get('balance') is not None:
         expected['closing_balance'] = transactions[-1]['balance']
     return expected
+
+
+def _supply_safe_closing(transactions, summary):
+    """Use the last printed balance as closing only when another printed figure anchors it.
+
+    A statement that prints no opening, closing or totals keeps that absence, so an
+    exact running-balance chain cannot be posted as a fully reconciled statement.
+    """
+    if summary.get('closing_balance') is not None or not transactions:
+        return
+    last = transactions[-1].get('balance')
+    if last is None:
+        return
+    anchored = summary.get('opening_balance') is not None or (
+        summary.get('total_debits') is not None and summary.get('total_credits') is not None)
+    if not anchored:
+        return
+    from AI.statement_math_validator import reconcile_balances
+    reconciliation = reconcile_balances(transactions, summary, tolerance=ZERO)
+    if reconciliation['mismatches']:
+        return
+    if reconciliation['computed_closing_balance'] == last:
+        summary['closing_balance'] = last
 
 
 def _canonical_summary(transactions, summary):
@@ -909,7 +947,7 @@ def _extract_local_statement_impl(file_path, *, allow_ocr=False, debug=False,
 
     if library_config is not None:
         from accounting.statement_config import LibraryConfig
-        if strategy != 'existing' or allow_ocr or hints is not None:
+        if strategy != 'existing' or hints is not None:
             raise ValueError('invalid_library_config_reader')
         library_config = LibraryConfig.model_validate(library_config).model_dump()
 
@@ -937,7 +975,9 @@ def _extract_local_statement_impl(file_path, *, allow_ocr=False, debug=False,
                     'reasons': scope_issues, 'page_count': len(page_modes),
                     'ocr_page_count': 0, 'pages': pages}
     rows, metadata_pages, page_reports, reasons = [], [], [], []
+    printed_totals = []
     read_pages = 0
+    ocr_clock = None
     previous = None
     ocr_count = 0
     trace = [] if debug else None
@@ -989,13 +1029,14 @@ def _extract_local_statement_impl(file_path, *, allow_ocr=False, debug=False,
                 words = [] if scanned else _pymupdf_words(pymupdf_document[index], index + 1)
             else:
                 words = page.extract_words()
-            if page_modes[index] == 'text' and not words:
+            if page_modes[index] == 'text' and not words and not allow_ocr:
                 reasons.append('unusable_text_layer')
                 _write_page_trace(trace_dir, index + 1, {
                     'page': index + 1, 'width': _display_size(page)[0], 'height': _display_size(page)[1],
                     'words': [], 'events': [], 'issues': ['unusable_text_layer'], 'status': 'failed'})
                 break
-            if scanned:
+            sparse = sum(len(word.get('text') or '') for word in words) < 40
+            if scanned or (allow_ocr and sparse):
                 if not allow_ocr:
                     reasons.append('needs_ocr')
                     page_reports.append({'page':index + 1, 'method':'ocr', 'rows':0, 'issues':['needs_ocr']})
@@ -1005,12 +1046,35 @@ def _extract_local_statement_impl(file_path, *, allow_ocr=False, debug=False,
                     page.close()
                     original_page.close()
                     continue
-                from accounting.local_ocr import ocr_words
-                ocr = ocr_words(file_path, index)
+                from time import monotonic
+                from settings import get_settings
+                from accounting.local_ocr import LocalOCRError, ocr_words
+                limits = get_settings()
+                if ocr_count >= limits.BANK_OCR_MAX_PAGES:
+                    reasons.append('ocr_page_budget')
+                    page_reports.append({'page': index + 1, 'method': 'ocr', 'rows': 0, 'issues': ['ocr_page_budget']})
+                    page.close(); original_page.close()
+                    continue
+                if ocr_clock is None:
+                    ocr_clock = monotonic()
+                if monotonic() - ocr_clock > limits.BANK_OCR_MAX_SECONDS:
+                    reasons.append('ocr_time_budget')
+                    page_reports.append({'page': index + 1, 'method': 'ocr', 'rows': 0, 'issues': ['ocr_time_budget']})
+                    page.close(); original_page.close()
+                    continue
+                try:
+                    ocr = ocr_words(file_path, index)
+                except LocalOCRError:
+                    reasons.append('ocr_failed')
+                    page_reports.append({'page': index + 1, 'method': 'ocr', 'rows': 0, 'issues': ['ocr_failed']})
+                    page.close(); original_page.close()
+                    continue
                 words = ocr['words']
                 ocr_count += 1
+                scanned = True
                 if not words:
-                    issue = 'ocr_unusable_text'
+                    issue = 'ocr_failed'
+                    reasons.append('ocr_unusable_text')
                     reasons.append(issue)
                     page_reports.append({'page': index + 1, 'method': 'ocr', 'rows': 0, 'issues': [issue]})
                     if trace is not None and trace_dir:
@@ -1101,7 +1165,7 @@ def _extract_local_statement_impl(file_path, *, allow_ocr=False, debug=False,
                     period = period if all(period) else None
                     page_rows, issues, prefix = _read_rows(page, row_words, layout, index + 1, scanned,
                                                            prior_rows=rows, period=period, trace=page_trace,
-                                                           row_offset=len(rows))
+                                                           row_offset=len(rows), printed_out=printed_totals)
                     selected_row_bottom = max(selected_row_bottom,
                                               max((fragment.get('tail_bottom', 0) for fragment in page_rows), default=0))
                     if prefix:
@@ -1269,8 +1333,14 @@ def _extract_local_statement_impl(file_path, *, allow_ocr=False, debug=False,
         except ValueError as exc:
             reasons.append(str(exc))
     summary = meta.pop('summary', {})
+    for printed in printed_totals:
+        for field, value in printed.items():
+            if summary.get(field) is None:
+                summary[field] = value
     summary_evidence, summary_errors = _resolve_summary_candidates(rows, summary, meta.pop('summary_candidates', {}))
     reasons.extend(summary_errors)
+    if not summary_errors:
+        _supply_safe_closing(rows, summary)
     if meta.pop('unresolved_summary', False):
         reasons.append('unresolved_printed_summary')
     if any(row.get('source_reversal') for row in rows):

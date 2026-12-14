@@ -38,6 +38,7 @@ test('stale and historical reports require rechecking, known failures block post
     assert.match(statementValidationProblem(legacy, 'STALE'), /Recheck/)
     assert.match(statementValidationProblem({ ...legacy, checks: { transaction_count: { ok: false } } }), /Resolve/)
     assert.equal(statementValidationProblem({ ...legacy, status: 'PARTIAL', checks: { transaction_count: { ok: null } } }), '')
+    assert.match(statementValidationProblem({ validator_version: 2, status: 'BALANCES MATCH', checks: {} }, 'BALANCES MATCH'), /passbook or bank app/)
 })
 
 test('recipe and summary evidence problems survive a good balance status', () => {

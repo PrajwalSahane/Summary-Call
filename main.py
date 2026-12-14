@@ -126,8 +126,16 @@ async def lifespan(app: FastAPI):
         await database.close_pool()
 
 
+def api_documentation(production: bool):
+    """Interactive API docs stay off in production."""
+    if production:
+        return {'docs_url': None, 'redoc_url': None, 'openapi_url': None}
+    return {'docs_url': '/docs', 'redoc_url': '/redoc', 'openapi_url': '/openapi.json'}
+
+
 # ── App setup ─────────────────────────────────────────────────────────────────
-app = FastAPI(title="GodValley Accounting API", version="1.0.0", lifespan=lifespan)
+_production = get_settings().production
+app = FastAPI(title="GodValley Accounting API", version="1.0.0", lifespan=lifespan, **api_documentation(_production))
 
 
 @app.middleware('http')
@@ -375,10 +383,17 @@ async def root():
     index_html = os.path.join(_FRONTEND_DIST, "index.html")
     if os.path.isfile(index_html):
         return FileResponse(index_html)
-    return {"status": "GodValley Accounting API running", "docs": "/docs"}
+    return {"status": "GodValley Accounting API running"}
 
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
+
+async def _limit_upload(user_id: int):
+    """Bound statement uploads per signed-in user. Login and recovery use _limit_auth."""
+    key = hmac.new(security._secret().encode(), f'upload:{user_id}'.encode(), 'sha256').hexdigest()
+    if await database.consume_auth_attempt(key, 3600) > 60:
+        raise HTTPException(429, 'Too many statement uploads. Please wait and try again.', headers={'Retry-After': '3600'})
+
 
 async def _limit_auth(request: Request, account: str | None = None):
     client = request.client.host if request.client else 'unknown'
@@ -818,6 +833,7 @@ def compact_report(value):
 async def _start_bank_batch(company_id, bank_name, files, authorization, request_key, background_tasks=None, pdf_password=''):
     info = await _get_caller_info(authorization)
     await _require_company_owned(info, company_id)
+    await _limit_upload(info['user_id'])
     contents, size, pages = await processing.read_files(files, pdf_password)
     if any(os.path.splitext(name)[1].lower() not in ('.pdf', '.xlsx', '.xls', '.csv') for name, _ in contents):
         raise HTTPException(422, 'Unsupported bank statement format')

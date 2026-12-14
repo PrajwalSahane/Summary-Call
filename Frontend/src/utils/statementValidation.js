@@ -10,14 +10,17 @@ export function hasSignedReversals(report) {
 export function statementValidationLabel(report, status = report.status) {
     if (status === 'STALE' || report.validator_version !== 2) return 'Recheck required'
     if (report.review?.label === 'Reviewed — totals unavailable') return report.review.label
+    if (status === 'BALANCES MATCH') return 'Balances match'
     if (hasSignedReversals(report) && ['PASSED OK', 'RECONCILED'].includes(status)) return 'Reconciled with reversals'
     return status || ''
 }
 
 export function statementValidationProblem(report, status = report.status) {
     const blockers = report.extraction?.recipe?.blockers || []
-    if (report.validator_version !== 2 || !['PARTIAL', 'PASSED OK', 'RECONCILED', 'FAILED'].includes(status) || report.status !== status)
+    if (report.validator_version !== 2 || !['PARTIAL', 'PASSED OK', 'RECONCILED', 'FAILED', 'BALANCES MATCH'].includes(status) || report.status !== status)
         return 'Recheck statement balances before verifying or posting entries.'
+    if (status === 'BALANCES MATCH')
+        return 'Every balance matches. Confirm the first and last balance against your passbook or bank app before posting.'
     if (status === 'FAILED')
         return 'Resolve the statement discrepancies before verifying or posting entries.'
     if (report.review) {
@@ -48,6 +51,9 @@ export function sourceReviewIssueLabel(issue) {
     if (issue.reason === 'summary_not_found') return 'Check whether this total appears in the statement'
     if (issue.category === 'summary') return 'Check this statement total against the PDF'
     if (issue.reason === 'needs_ocr') return 'Review this page and add any missing entries'
+    if (issue.reason === 'ocr_failed') return 'This page could not be read. Check it against the statement.'
+    if (issue.reason === 'ocr_page_budget' || issue.reason === 'ocr_time_budget') return 'This statement is too long to read automatically. Review the remaining pages.'
+    if (issue.reason === 'confirm_balance_span') return 'Every balance matches. Confirm the first and last balance against your passbook or bank app.'
     if (issue.category === 'format' || issue.reason === 'legacy_evidence_unknown') return 'Check the entries against the original statement'
     return 'Review this section for missing or incomplete entries'
 }

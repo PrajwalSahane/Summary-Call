@@ -28,7 +28,7 @@ def require_current_validation(statement):
         except ValueError:
             report = {}
     if (not isinstance(report, dict) or report.get('validator_version') != VALIDATOR_VERSION
-            or statement.get('validation_status') not in ('PARTIAL', 'PASSED OK', 'RECONCILED', 'FAILED')):
+            or statement.get('validation_status') not in ('PARTIAL', 'PASSED OK', 'RECONCILED', 'FAILED', 'BALANCES MATCH')):
         raise ValidationConflict()
     if report.get('status') != statement.get('validation_status'):
         raise ValidationConflict()
@@ -130,12 +130,17 @@ def apply_extraction_checks(report, extraction):
     if blockers and not config_route:
         report['status'] = 'FAILED'
     if config_route:
-        # Model/format confidence gates posting, not the independently calculated totals.
+        # Only figures the statement actually printed can demote an exact result.
         names = ('total_debits', 'total_credits', 'closing_balance')
-        matched = all(report['checks'].get(name, {}).get('ok') is True for name in names)
-        mismatched = any(report['checks'].get(name, {}).get('ok') is False for name in names)
-        report['checks']['summary_totals'] = {'ok': True if matched else False if mismatched else None}
-        if report['status'] != 'FAILED' and not matched:
+        printed = [name for name in names if report['checks'].get(name, {}).get('ok') is not None]
+        mismatched = any(report['checks'].get(name, {}).get('ok') is False for name in printed)
+        reconciled = (report['checks'].get('closing_balance', {}).get('ok') is True
+                      or all(report['checks'].get(name, {}).get('ok') is True for name in ('total_debits', 'total_credits')))
+        report['checks']['summary_totals'] = {'ok': True if printed and reconciled and not mismatched else False if mismatched else None}
+        if (report['status'] == 'PARTIAL' and not mismatched and reconciled
+                and not report.get('unresolved_mismatch_count')):
+            report['status'] = 'PASSED OK'
+        elif report['status'] not in ('FAILED', 'BALANCES MATCH') and (mismatched or (printed and not reconciled)):
             report['status'] = 'PARTIAL'
 
 

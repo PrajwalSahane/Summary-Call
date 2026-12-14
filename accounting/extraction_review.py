@@ -162,6 +162,8 @@ def refresh(report, rows=(), *, source_hash=None):
                 item['superseded_by']=deletions
                 if all(by_id[i]['state']=='resolved' for i in deletions):
                     item['state']='superseded'
+    if report.get('status') == 'BALANCES MATCH' and not any(item.get('reason') == 'confirm_balance_span' for item in review['issues']):
+        review['issues'].append(issue(review.get('source_sha256'), 'confirm_balance_span', category='summary', actions=['source_reviewed']))
     opened = [i for i in review['issues'] if i['state'] not in ('resolved','superseded')]
     review['completeness'] = ('unknown' if any(i['reason'] == 'legacy_evidence_unknown' for i in opened)
                               else 'incomplete' if any(i['category'] == 'extraction' for i in opened) else 'complete')

@@ -28,8 +28,6 @@ services:
         value: "1"
       - key: WEB_CONCURRENCY
         value: "1"
-      - key: BANK_EXTRACTION_STRATEGY
-        value: config_first
       - key: DOCS_DIR
         value: /var/data/bank-evidence
       - key: BILLING_CHECKOUT_ENABLED

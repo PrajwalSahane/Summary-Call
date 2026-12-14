@@ -85,14 +85,30 @@ async def try_extract(path, bank_name, company_id, job_id=None):
     if not enabled(settings):
         return None
     count = await asyncio.to_thread(page_count, path)
-    if count < 1 or count > settings.BANK_DOCUMENT_AI_MAX_PAGES:
+    if count < 1:
         return None
     pages, markdowns = await asyncio.to_thread(_split_pages, path)
     if len(pages) != count:
         raise ImportProblem('Extracted pages do not match the source PDF')
-    numbers = list(range(1, count + 1))
+    chunk = max(1, min(8, settings.BANK_DOCUMENT_AI_MAX_PAGES))
     cap = Decimal(str(settings.BANK_DOCUMENT_AI_MAX_COST_USD))
-    statement, usage, spent = await _complete(pages, markdowns, numbers, summary=False, cap=cap, spent=Decimal(0))
+    spent = Decimal(0)
+    usage = {'prompt': 0, 'output': 0, 'thinking': 0}
+    rows = []
+    account = {}
+    for start in range(0, count, chunk):
+        end = min(start + chunk, count)
+        statement, part, spent = await _complete(
+            pages[start:end], markdowns[start:end], list(range(start + 1, end + 1)),
+            summary=False, cap=cap, spent=spent)
+        for key in usage:
+            if usage[key] is None or part.get(key) is None:
+                usage[key] = None
+            else:
+                usage[key] += part[key]
+        if not account:
+            account = {key: statement.get(key) for key in ('account_number', 'bank_name', 'account_holder')}
+        rows.extend(statement.get('transactions') or [])
     summary_usage = {'prompt': 0, 'output': 0, 'thinking': 0}
     summary = {}
     indexes = _summary_indexes(count)
@@ -104,7 +120,7 @@ async def try_extract(path, bank_name, company_id, job_id=None):
         raise
     except (openrouter.OpenRouterError, ValueError, TimeoutError):
         summary = {}
-    rows = statement.get('transactions') or []
+    statement = {**account, 'transactions': rows}
     if not rows:
         raise ImportProblem('No bank transactions were found in this PDF')
     for row in rows:

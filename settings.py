@@ -71,6 +71,8 @@ class Settings(BaseModel):
     BANK_DOCUMENT_AI_MAX_PAGES: int = Field(ge=1, le=16)
     BANK_DOCUMENT_AI_MAX_COST_USD: float = Field(gt=0, le=5)
     BANK_DOCUMENT_AI_MAX_OUTPUT_TOKENS: int = Field(ge=256, le=16384)
+    BANK_OCR_MAX_PAGES: int = Field(ge=1, le=500)
+    BANK_OCR_MAX_SECONDS: int = Field(ge=1, le=600)
     DOCUMENT_STORAGE_HEADROOM_BYTES: int = Field(ge=0)
     EXTRACTION_DIAGNOSTICS_ENABLED: bool
     EXTRACTION_DIAGNOSTICS_RETENTION_DAYS: int = Field(ge=1, le=3650)
