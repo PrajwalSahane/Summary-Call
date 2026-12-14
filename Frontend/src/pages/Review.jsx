@@ -28,7 +28,6 @@ import { moneyCents, moneyText, positiveAmount } from '../utils/money'
 import { hasSignedReversals, printedStatementSummary, statementFinancialPass, statementValidationLabel, statementValidationProblem } from '../utils/statementValidation'
 import { downloadFile } from '../utils/download'
 import {
-    buildTallyXML,
     blankBankDetails,
     collectBadTallyDateRows,
     normalizeBankReviewRow as enrich,
@@ -673,13 +672,6 @@ function Review() {
                 console.warn('[OpeningBalanceCheck] skipped:', obErr?.message)
             }
 
-            const stOpts = {
-                config: cfg,
-                ledgerDefaults,
-                importOptions,
-                statementFrom: stmtInfo?.from_date,
-                statementTo: stmtInfo?.to_date,
-            }
             const badDateRows = collectBadTallyDateRows(postingRows)
             if (badDateRows.length) {
                 const sample = badDateRows
@@ -698,19 +690,32 @@ function Review() {
                 return
             }
             const enrolledBridge = await fetchEnrolledBridge(cfg)
+            let existingLedgers = []
             if (ledgerDefaults.autoCreate) {
                 const live = await fetchTallyLedgersViaBridge(cfg.tallyCompany, cfg)
                 if (!live.ok) throw new Error('Could not establish existing ledgers. Retry master lookup before posting.')
-                stOpts.existingLedgers = live.items
+                existingLedgers = live.items.map(item => String(item.name || item).trim()).filter(Boolean)
             }
-            const mastersXml = buildTallyXML(postingRows, { ...stOpts, parts: 'masters_only' })
-            if (ledgerDefaults.autoCreate && mastersXml.xml.includes('<LEDGER')) {
-                const masters = await tallyImportXmlViaBridge(mastersXml.xml, cfg, { importKind: 'masters' })
+            const preview = (await bankReviewApi.tallyXml(id, {
+                revisions: revisionsFor(postingRows),
+                parts: ledgerDefaults.autoCreate ? 'masters_only' : 'vouchers_only',
+                party_ledger: ledgerDefaults.partyLedger,
+                party_parent: ledgerDefaults.partyParent,
+                bank_parent: ledgerDefaults.bankParent,
+                auto_create: ledgerDefaults.autoCreate,
+                existing_ledgers: existingLedgers,
+                include_sv_range: importOptions.includeSvRange,
+            })).data
+            if (preview.bad_date_rows?.length) {
+                toast('One or more rows have no valid date. Fix them in Review and retry.', 'error', 14000)
+                return
+            }
+            if (ledgerDefaults.autoCreate && preview.xml.includes('<LEDGER')) {
+                const masters = await tallyImportXmlViaBridge(preview.xml, cfg, { importKind: 'masters' })
                 if (!masters.ok) throw new Error(masters.message || 'Ledger creation was not confirmed. No vouchers were submitted.')
             }
-            const vouchers = buildTallyXML(postingRows, { ...stOpts, parts: 'vouchers_only' })
             const { result: bridgeResult, outcome } = await submitBankPosting({
-                request: { revisions: revisionsFor(postingRows), company: cfg.tallyCompany, tally_url: cfg.tallyUrl, xml: vouchers.xml, bridge_id: enrolledBridge, account_revision: bankAccount.revision },
+                request: { revisions: revisionsFor(postingRows), company: cfg.tallyCompany, tally_url: cfg.tallyUrl, bridge_id: enrolledBridge, account_revision: bankAccount.revision, include_sv_range: importOptions.includeSvRange },
                 config: cfg,
                 prepare: async body => {
                     try { return (await bankReviewApi.preparePosting(id, body)).data }
@@ -872,7 +877,16 @@ function Review() {
             {stmtInfo && <button className="btn btn-ghost btn-sm" type="button" onClick={downloadOriginal}>Download original source</button>}
             {stmtInfo && <ExtractionReview statementId={id} revision={stmtInfo.review_revision} onSource={viewSource} onReload={reloadReview} onEditSummary={editMetadata} onEditEntry={row => openEditor(enrich(row))}
                 validationProblem={validationProblem} recheckDisabled={busy || pushing || pendingPosting.length > 0}
-                onRecheck={async () => { setBusy(true); setError(''); try { await revalidate(); await loadRows() } catch (e) { setError(e.message) } finally { setBusy(false) } }}>
+                onRecheck={async () => { setBusy(true); setError(''); try { await revalidate(); await loadRows() } catch (e) { setError(e.message) } finally { setBusy(false) } }}
+                formatStatus={validation.extraction?.recipe?.recipe_status}
+                onConfirmFormat={statementFinancialPass(validation, stmtInfo?.validation_status) ? async (note) => {
+                    await bankReviewApi.confirmFormat(id, { note })
+                    await reloadReview()
+                } : null}
+                onRevokeFormat={validation.extraction?.recipe?.recipe_status === 'promoted' ? async (note) => {
+                    await bankReviewApi.revokeFormat(id, { note })
+                    await reloadReview()
+                } : null}>
             {!rowsError && counts.missing_details > 0 && <Notice>
                 <strong>{counts.missing_details} of {counts.entries} entries need review for blank details.</strong>{' '}
                 <button type="button" className="btn btn-ghost btn-sm" disabled={busy || pushing}

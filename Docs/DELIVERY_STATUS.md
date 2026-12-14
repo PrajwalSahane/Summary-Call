@@ -1,6 +1,6 @@
 # Accounting workspace delivery status — 7 September 2026
 
-Current launch scope: [bank-only initial release](BANK_ONLY_RELEASE.md). Broader feature descriptions below are historical.
+Current launch scope is bank statement processing, review, export and Tally posting. Broader feature descriptions below are historical.
 
 ## Latest implementation audit — 8 September 2026
 

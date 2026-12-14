@@ -20,7 +20,7 @@ class FullAIExtractionDisabled(ImportProblem):
 
 logger = logging.getLogger(__name__)
 MESSAGES = {
-    'full_ai_extraction_disabled': 'Local extraction needs review. Full-AI extraction is temporarily paused; no full-document AI requests were sent.',
+    'full_ai_extraction_disabled': 'Local extraction needs review. Whole-document AI is off or over its page cap, so no full-document request was sent.',
     'processing_failed': 'Processing failed unexpectedly. Use the job reference to check the server logs.',
     'previous_processing_failure': 'This earlier attempt failed before error details were recorded. Retry to start a new attempt.',
     'provider_rate_limited': 'The AI provider rate limit was reached. Wait before retrying.',
@@ -41,7 +41,7 @@ MESSAGES = {
     'processing_configuration': 'AI extraction is not configured. Check the selected provider key and model on the server.',
 }
 OPENROUTER_INTERRUPTION_MESSAGES = {
-    'full_ai_extraction_disabled': 'Local extraction needs review. Full-AI extraction is temporarily paused; no full-document AI requests were sent.',
+    'full_ai_extraction_disabled': 'Local extraction needs review. Whole-document AI is off or over its page cap, so no full-document request was sent.',
     'connect_timeout': 'Timed out connecting to OpenRouter.',
     'read_timeout': 'Timed out waiting for response data from OpenRouter.',
     'write_timeout': 'Timed out sending the request to OpenRouter.',

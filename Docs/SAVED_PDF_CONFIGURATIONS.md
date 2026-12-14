@@ -17,23 +17,20 @@ A known format normally needs **zero configuration calls and one summary call pe
 
 The existing PostgreSQL `statement_recipes` registry stores immutable JSON under engine `pdfplumber-1`: actual table settings, row-boundary mode and data-free page profiles. It survives application restarts. No new dependency or table is introduced. New configurations create a `config_saved` audit event atomically with the insert. Normal database initialization already creates the registry tables.
 
-Candidates remain company-scoped. They are reusable within their owning company, but the existing verification gate blocks posting until a recipe is reviewed. Only verified rules are shared between companies. Disabling a recipe prevents future reuse; saving the same content cannot reactivate it. Existing review/promotion commands and requirements are documented in [recipe review](REUSABLE_STATEMENT_EXTRACTION_IMPLEMENTATION.md#recipe-behavior-and-review).
+Candidates remain company-scoped. Posting stays blocked until a reviewer confirms the format from the statement review screen, after the exact balance check passes. That confirmation is stored as `promoted` for the owning company, with the reviewer, time and statement id. Revoking it disables that exact configuration so later statements do not reuse it; saving the same content cannot reactivate a disabled configuration. The older operator command can still mark a format `verified`, which remains shareable across companies and still requires three source-reviewed statements.
 
 The existing durable provider-attempt reservations and format learning locks prevent worker retries from silently repeating a paid request. Network errors and unknown usage are not treated as free calls. Model output is declarative JSON, never executable Python. PDF contents are document evidence, never agent instructions. The existing local worker timeout, 500-page limit and transaction count limit remain; more pages still require more local CPU and memory.
 
 ## Activation
 
-Set the backend environment to:
+The upload path always uses this configuration flow. Set:
 
 ```dotenv
-BANK_EXTRACTION_STRATEGY=config_first
 BANK_AI_PROVIDER=openrouter
 OPENROUTER_MODEL=google/gemma-4-31b-it
 ```
 
-Use the existing configured OpenRouter key; do not place it in this document or registry. Restart the backend after changing settings. The model is configurable; no additional agent framework or credential is required. Roll back by restoring `BANK_EXTRACTION_STRATEGY=library_first`.
-
-The project default is `config_first`, enabled after verification and explicit user approval. A deployment environment override still takes precedence. Restart existing backend processes to load the new default.
+Use the existing configured OpenRouter key; do not place it in this document or registry. Without `OPENROUTER_API_KEY`, the whole-document fallback does not run. `BANK_DOCUMENT_AI_ENABLED=false` turns that fallback off even when a key is present. Page and cost caps are `BANK_DOCUMENT_AI_MAX_PAGES` and `BANK_DOCUMENT_AI_MAX_COST_USD`. Restart the backend after changing settings.
 
 ## Verification scope
 

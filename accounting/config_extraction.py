@@ -183,7 +183,7 @@ async def extract(path, company, *, pool, trace_root=None, job_id=None):
                 candidate = alternative
         if not candidate.get('unsupported'):
             blockers.append('config_evidence_unavailable')
-    if selected and selected['status'] != 'verified':
+    if selected and selected['status'] not in ('verified', 'promoted'):
         blockers.append('recipe_verification_required')
     stages = []
     for record in records:

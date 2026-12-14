@@ -64,10 +64,27 @@ class BankPrepare(BaseModel):
     revisions: dict[int, int] = Field(min_length=1, max_length=5000)
     company: str = Field(min_length=1, max_length=256)
     tally_url: str = Field(min_length=1, max_length=2048)
-    xml: str = Field(min_length=1, max_length=12 * 1024 * 1024)
     bridge_id: str | None = None
     account_revision: int | None = None
     duplicate_approval: str | None = None
+    include_sv_range: bool = True
+
+
+class TallyXmlRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    revisions: dict[int, int] = Field(min_length=1, max_length=5000)
+    parts: Literal['masters_only', 'vouchers_only'] = 'vouchers_only'
+    party_ledger: str = Field(default='', max_length=256)
+    party_parent: str = Field(default='Sundry Creditors', max_length=256)
+    bank_parent: str = Field(default='Bank Accounts', max_length=256)
+    auto_create: bool = False
+    existing_ledgers: list[str] = Field(default_factory=list, max_length=5000)
+    include_sv_range: bool = True
+
+
+class FormatDecision(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    note: str = Field(min_length=8, max_length=2000)
 
 
 class BankPostingResult(BaseModel):
@@ -246,7 +263,9 @@ def create_router(get_caller, require_firm, require_statement, get_pool):
         await require_statement(info, statement_id)
         try:
             return await bank_posting.prepare(await get_pool(), require_firm(info), info['user_id'],
-                statement_id, req.revisions, req.company, req.tally_url, req.xml, bridge_id=req.bridge_id, account_revision=req.account_revision, duplicate_approval=req.duplicate_approval)
+                statement_id, req.revisions, req.company, req.tally_url, bridge_id=req.bridge_id,
+                account_revision=req.account_revision, duplicate_approval=req.duplicate_approval,
+                include_sv_range=req.include_sv_range)
         except bank_review.ValidationConflict as exc:
             raise HTTPException(409, exc.detail) from exc
         except bank_posting.PostingConflict as exc:
@@ -275,5 +294,51 @@ def create_router(get_caller, require_firm, require_statement, get_pool):
         info = await get_caller(authorization)
         await require_statement(info, statement_id)
         raise HTTPException(410,'Posting results must be reported directly by the enrolled bridge')
+
+    @router.post('/{statement_id}/tally-xml')
+    async def tally_xml(statement_id: int, req: TallyXmlRequest, authorization: str | None = Header(None)):
+        info = await get_caller(authorization)
+        await require_statement(info, statement_id)
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            linked = await conn.fetchrow('''SELECT s.from_date,s.to_date,c.tally_company_name
+                FROM statements s JOIN companies c ON c.id=s.company_id
+                WHERE s.id=$1 AND c.firm_id=$2 AND s.deleted_at IS NULL''', statement_id, require_firm(info))
+            account_ledger = await conn.fetchval('''SELECT a.tally_ledger FROM company_bank_accounts a
+                JOIN statements s ON s.bank_account_id=a.id WHERE s.id=$1''', statement_id)
+            rows = [dict(row) for row in await conn.fetch('''SELECT * FROM transactions
+                WHERE id=ANY($1::int[]) AND statement_id=$2 ORDER BY id''', list(req.revisions), statement_id)]
+        if not linked or len(rows) != len(req.revisions):
+            raise HTTPException(422, 'Use transactions from this statement')
+        from accounting.tally_xml import build_tally_xml
+        try:
+            return build_tally_xml(rows, parts=req.parts, tally_company=linked['tally_company_name'] or '',
+                include_sv_range=req.include_sv_range, party_ledger=req.party_ledger,
+                bank_ledger=account_ledger or '', party_parent=req.party_parent, bank_parent=req.bank_parent,
+                auto_create=req.auto_create and req.parts == 'masters_only',
+                existing_ledgers=req.existing_ledgers, statement_from=linked['from_date'],
+                statement_to=linked['to_date'])
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post('/{statement_id}/format/confirm')
+    async def confirm_format(statement_id: int, req: FormatDecision, authorization: str | None = Header(None)):
+        from accounting.format_promotion import confirm_format as promote
+        info = await get_caller(authorization)
+        await require_statement(info, statement_id)
+        try:
+            return await promote(await get_pool(), require_firm(info), info['user_id'], statement_id, req.note)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post('/{statement_id}/format/revoke')
+    async def revoke_format(statement_id: int, req: FormatDecision, authorization: str | None = Header(None)):
+        from accounting.format_promotion import revoke_format as revoke
+        info = await get_caller(authorization)
+        await require_statement(info, statement_id)
+        try:
+            return await revoke(await get_pool(), require_firm(info), info['user_id'], statement_id, req.note)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     return router

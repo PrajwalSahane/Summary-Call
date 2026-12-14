@@ -44,9 +44,9 @@ def validate_deployment():
     if config.production:
         from accounting.identity import require_mail
         require_mail()
-    if config.production and config.BILLING_PROCESSING_ENABLED and config.BANK_EXTRACTION_STRATEGY=='config_first':
+    if config.production and config.BILLING_PROCESSING_ENABLED:
         if not config.OPENROUTER_API_KEY or not config.OPENROUTER_MODEL:
-            raise RuntimeError('Config-first processing requires OPENROUTER_API_KEY and OPENROUTER_MODEL')
+            raise RuntimeError('Statement processing requires OPENROUTER_API_KEY and OPENROUTER_MODEL')
     import os
     if config.APP_INSTANCES!=1 or int(os.environ.get('WEB_CONCURRENCY','1'))!=1:
         raise RuntimeError('Only one persistent application instance is supported')

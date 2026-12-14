@@ -65,13 +65,12 @@ class Settings(BaseModel):
     DB_DISABLE_STATEMENT_CACHE: bool
     PDF_TEXT_EXTRACTION: Literal['auto', 'library', 'mistral']
     PDF_AUTO_AVG_CHARS_THRESHOLD: int = Field(ge=0)
-    BANK_EXTRACTION_STRATEGY: Literal['library_first', 'ai_only', 'recipe_first', 'config_first']
-    BANK_FULL_AI_ENABLED: bool
-    BANK_LOCAL_OCR_ENABLED: bool
     BANK_LOCAL_TIMEOUT_SECONDS: int = Field(ge=1, le=600)
-    BANK_LOCAL_SLM_ENABLED: bool
-    BANK_LAYOUT_GUIDANCE_ENABLED: bool
-    BANK_LOCAL_SLM_URL: str = 'http://127.0.0.1:18081'
+    # Whole-document fallback. Effective only when OPENROUTER_API_KEY and OPENROUTER_MODEL are set.
+    BANK_DOCUMENT_AI_ENABLED: bool
+    BANK_DOCUMENT_AI_MAX_PAGES: int = Field(ge=1, le=16)
+    BANK_DOCUMENT_AI_MAX_COST_USD: float = Field(gt=0, le=5)
+    BANK_DOCUMENT_AI_MAX_OUTPUT_TOKENS: int = Field(ge=256, le=16384)
     DOCUMENT_STORAGE_HEADROOM_BYTES: int = Field(ge=0)
     EXTRACTION_DIAGNOSTICS_ENABLED: bool
     EXTRACTION_DIAGNOSTICS_RETENTION_DAYS: int = Field(ge=1, le=3650)
@@ -107,13 +106,6 @@ class Settings(BaseModel):
     def pool_bounds(self):
         if self.DB_POOL_MIN > self.DB_POOL_MAX:
             raise ValueError('DB_POOL_MIN must not exceed DB_POOL_MAX')
-        if self.BANK_LOCAL_SLM_ENABLED:
-            if self.BANK_LAYOUT_GUIDANCE_ENABLED:
-                raise ValueError('Select only one bank guidance provider')
-            from accounting.local_slm import validate_endpoint
-            validate_endpoint(self.BANK_LOCAL_SLM_URL)
-            if self.production:
-                raise ValueError('BANK_LOCAL_SLM_ENABLED is restricted to local evaluation')
         return self
 
     @property

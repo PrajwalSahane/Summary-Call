@@ -1,62 +1,79 @@
-"""The temporary freeze stops whole-document requests before any provider work."""
+"""Whole-document AI stays off without a key, and over the page or cost cap."""
+from decimal import Decimal
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from accounting import bank_extraction, config_extraction, processing_errors
-from settings import _defaults, get_settings
-from test_digital_routing import _accepted_candidate
+from accounting import bank_extraction, config_extraction, document_ai, processing_errors
+from accounting.imports import ImportProblem
+from settings import get_settings
 
 
-def test_full_ai_is_frozen_by_default():
-    assert _defaults()['BANK_FULL_AI_ENABLED'] is False
+def test_document_ai_defaults_allow_the_fallback_only_when_a_key_exists():
+    assert get_settings().BANK_DOCUMENT_AI_ENABLED is True
+    assert get_settings().BANK_DOCUMENT_AI_MAX_PAGES == 8
+    assert document_ai.enabled() is False
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('strategy', ['config_first', 'library_first', 'ai_only'])
-async def test_failed_local_or_ai_only_route_never_dispatches_full_ai(monkeypatch, strategy):
-    monkeypatch.setenv('BANK_FULL_AI_ENABLED', 'false')
-    monkeypatch.setenv('BANK_EXTRACTION_STRATEGY', strategy)
-    candidate = {'accepted': False, 'reasons': ['missing_or_invalid_narration'],
-                 'recipe_extraction': {'tokens': {'prompt': 1, 'output': 1, 'thinking': 0}, 'blockers': []}}
-    monkeypatch.setattr(bank_extraction, '_try_local_statement', AsyncMock(return_value=candidate))
-    monkeypatch.setattr(config_extraction, 'extract', AsyncMock(return_value=candidate))
+async def test_failed_config_does_not_call_a_provider_without_a_key(monkeypatch):
     monkeypatch.setattr(bank_extraction, 'accounting_pool', AsyncMock(return_value=object()))
-    fallback = AsyncMock(side_effect=AssertionError('Full AI must stay frozen'))
-    monkeypatch.setattr(bank_extraction, '_extract_from_ai', fallback)
+    monkeypatch.setattr(config_extraction, 'extract', AsyncMock(return_value={
+        'accepted': False, 'reasons': ['no_transactions'],
+        'recipe_extraction': {'tokens': {'prompt': 1, 'output': 1, 'thinking': 0}, 'blockers': []},
+    }))
+    provider = Mock(side_effect=AssertionError('No provider call without an API key'))
+    monkeypatch.setattr(document_ai.openrouter, 'request_json', provider)
     with pytest.raises(processing_errors.FullAIExtractionDisabled) as error:
         await bank_extraction._extract_pdf('unused.pdf', '', 10, 'test')
-    fallback.assert_not_awaited()
+    provider.assert_not_called()
     assert processing_errors.describe_failure(error.value)['error_code'] == 'full_ai_extraction_disabled'
-    assert processing_errors.public_failure(processing_errors.describe_failure(error.value))['error'].startswith('Local extraction needs review')
 
 
 @pytest.mark.asyncio
-async def test_direct_full_ai_entry_is_also_frozen_before_pdf_or_provider_access(monkeypatch):
-    monkeypatch.setenv('BANK_FULL_AI_ENABLED', 'false')
-    read_pdf = Mock(side_effect=AssertionError('Full AI must not read PDF or contact OCR'))
-    monkeypatch.setattr(bank_extraction, 'resolve_extraction_mode_for_pdf', read_pdf)
-    provider = Mock(side_effect=AssertionError('Full AI must not configure a provider'))
-    monkeypatch.setattr(bank_extraction.openrouter, 'validate_configuration', provider)
-    with pytest.raises(processing_errors.FullAIExtractionDisabled):
-        await bank_extraction._extract_from_ai('unused.pdf', '', 10, 'test')
-    read_pdf.assert_not_called()
+async def test_over_page_cap_does_not_call_a_provider(monkeypatch):
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'synthetic-test-key')
+    monkeypatch.setenv('OPENROUTER_MODEL', 'google/gemma-4-31b-it')
+    monkeypatch.setattr(document_ai, 'page_count', lambda path: 9)
+    provider = Mock(side_effect=AssertionError('Page cap must skip the provider'))
+    monkeypatch.setattr(document_ai.openrouter, 'request_json', provider)
+    assert await document_ai.try_extract('unused.pdf', '', 10) is None
     provider.assert_not_called()
 
 
+def test_cost_cap_rejects_a_response_without_saving_it():
+    with pytest.raises(ImportProblem, match='cost limit'):
+        document_ai._charge({'prompt': 1, 'output': 1, 'thinking': 0}, 1.0, Decimal('0'), Decimal('0.25'))
+    with pytest.raises(ImportProblem, match='did not report'):
+        document_ai._charge({'prompt': None, 'output': 1, 'thinking': 0}, None, Decimal('0'), Decimal('0.25'))
+
+
 @pytest.mark.asyncio
-async def test_accepted_config_and_its_summary_still_return_during_freeze(monkeypatch):
-    monkeypatch.setenv('BANK_FULL_AI_ENABLED', 'false')
-    monkeypatch.setenv('BANK_EXTRACTION_STRATEGY', 'config_first')
-    candidate = _accepted_candidate('Synthetic Bank')
-    candidate['recipe_extraction'] = {'engine': 'pdfplumber-1', 'tokens': {'prompt': 10, 'output': 5, 'thinking': 0}, 'blockers': []}
-    configured = AsyncMock(return_value=candidate)
-    monkeypatch.setattr(config_extraction, 'extract', configured)
-    monkeypatch.setattr(bank_extraction, 'accounting_pool', AsyncMock(return_value=object()))
-    monkeypatch.setattr(bank_extraction, 'apply_saved_ledger_mappings', AsyncMock())
-    monkeypatch.setattr(bank_extraction,'source_digest',lambda path:'e'*64)
-    result = await bank_extraction._extract_pdf('unused.pdf', '', 10, 'test')
-    configured.assert_awaited_once()
-    assert result['genai_usage'] == candidate['recipe_extraction']['tokens']
-    assert len(result['transactions']) == 1
-    assert not get_settings().BANK_FULL_AI_ENABLED
+async def test_within_cap_fallback_uses_one_document_call_and_the_exact_validator(monkeypatch):
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'synthetic-test-key')
+    monkeypatch.setenv('OPENROUTER_MODEL', 'google/gemma-4-31b-it')
+    monkeypatch.setattr(document_ai, 'page_count', lambda path: 1)
+    monkeypatch.setattr(document_ai, '_split_pages', lambda path: ([b'%PDF-1.4'], ['01/04/2026 rent 10.00']))
+    calls = []
+
+    async def complete(pages, markdowns, numbers, *, summary, cap, spent):
+        calls.append(summary)
+        if summary:
+            return ({'opening_balance': Decimal('100.00'), 'closing_balance': Decimal('90.00'),
+                     'total_debits': Decimal('10.00'), 'total_credits': Decimal('0.00')},
+                    {'prompt': 2, 'output': 2, 'thinking': 0}, spent + Decimal('0.01'))
+        return ({'transactions': [{
+            'page_number': 1, 'date': '01/04/2026', 'description': 'Rent',
+            'amount': Decimal('10.00'), 'direction': 'Withdrawal', 'voucher_type': 'Payment',
+            'balance': Decimal('90.00')}]},
+            {'prompt': 3, 'output': 3, 'thinking': 0}, spent + Decimal('0.02'))
+
+    monkeypatch.setattr(document_ai, '_complete', complete)
+    monkeypatch.setattr('accounting.bank_extraction.apply_saved_ledger_mappings', AsyncMock())
+    result = await document_ai.try_extract('unused.pdf', 'Synthetic Bank', 10)
+    assert calls == [False, True]
+    assert result['_extraction_route'] == 'document_ai'
+    assert result['validation_report']['validator_version'] == 2
+    assert result['validation_report']['status'] == 'PASSED OK'
+    assert result['transactions'][0]['Description'] == 'Rent'
+    assert 'account_number' not in result['validation_report']['extraction']

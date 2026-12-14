@@ -88,7 +88,7 @@ async def initialize(pool):
             CREATE TABLE IF NOT EXISTS statement_recipes (
                 company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
                 id TEXT NOT NULL, engine TEXT NOT NULL, recipe JSONB NOT NULL,
-                status TEXT NOT NULL DEFAULT 'candidate' CHECK(status IN ('candidate','verified','disabled')),
+                status TEXT NOT NULL DEFAULT 'candidate' CHECK(status IN ('candidate','verified','promoted','disabled')),
                 reviews JSONB NOT NULL DEFAULT '[]',
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 PRIMARY KEY(company_id,id)
@@ -111,6 +111,19 @@ async def initialize(pool):
             ALTER TABLE statement_recipe_calls ENABLE ROW LEVEL SECURITY;
             ALTER TABLE statement_recipe_events ENABLE ROW LEVEL SECURITY;
             REVOKE ALL ON statement_recipes,statement_recipe_calls,statement_recipe_events FROM PUBLIC;
+            DO $$
+            DECLARE constraint_name text;
+            BEGIN
+              FOR constraint_name IN
+                SELECT con.conname FROM pg_constraint con
+                WHERE con.conrelid = 'statement_recipes'::regclass AND con.contype = 'c'
+                  AND pg_get_constraintdef(con.oid) ILIKE '%status%'
+              LOOP
+                EXECUTE format('ALTER TABLE statement_recipes DROP CONSTRAINT %I', constraint_name);
+              END LOOP;
+            END $$;
+            ALTER TABLE statement_recipes ADD CONSTRAINT statement_recipes_status_check
+                CHECK (status IN ('candidate','verified','promoted','disabled'));
         ''')
 
 

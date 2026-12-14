@@ -163,14 +163,11 @@ async def test_saved_config_survives_restart_is_tenant_scoped_and_audited(billin
 
 @pytest.mark.asyncio
 async def test_upload_uses_config_route_and_preserves_fallback_usage(monkeypatch):
-    from settings import get_settings
-    cfg=get_settings().model_copy(update={'BANK_EXTRACTION_STRATEGY':'config_first','BANK_FULL_AI_ENABLED':True})
-    monkeypatch.setattr(bank_extraction,'get_settings',lambda:cfg)
     monkeypatch.setattr(bank_extraction,'accounting_pool',AsyncMock(return_value=object()))
     info={'tokens':{'prompt':5,'output':2,'thinking':0},'blockers':['config_workflow_failed']}
     monkeypatch.setattr(config_extraction,'extract',AsyncMock(return_value={'accepted':False,'reasons':['no_transactions'],'recipe_extraction':info}))
     fallback=AsyncMock(return_value={'genai_usage':{'prompt':100,'output':20,'thinking':0},'validation_report':{}})
-    monkeypatch.setattr(bank_extraction,'_extract_from_ai',fallback)
+    monkeypatch.setattr('accounting.document_ai.try_extract',fallback)
     result=await bank_extraction._extract_pdf('unused','',10,'test')
     fallback.assert_awaited_once()
     assert result['genai_usage']['prompt']==105 and result['validation_report']['extraction']['config_attempt']==info
@@ -251,17 +248,14 @@ async def test_ambiguous_stored_configs_are_not_silently_selected(billing_db,tmp
 @pytest.mark.parametrize('verified',[False,True])
 async def test_upload_cache_hit_preserves_verification_and_posting_guards(tmp_path,monkeypatch,summary_provider,verified):
     from accounting import bank_review
-    from settings import get_settings
     path=statement(tmp_path/'first.pdf')
     store=MemoryStore();monkeypatch.setattr(config_extraction,'RecipeStore',lambda *a,**k:store)
     await config_extraction.extract(path,10,pool=object())
     if verified:store.recipes[0]['status']='verified'
-    cfg=get_settings().model_copy(update={'BANK_EXTRACTION_STRATEGY':'config_first'})
-    monkeypatch.setattr(bank_extraction,'get_settings',lambda:cfg)
     monkeypatch.setattr(bank_extraction,'accounting_pool',AsyncMock(return_value=object()))
     monkeypatch.setattr(bank_extraction,'apply_saved_ledger_mappings',AsyncMock())
     fallback=AsyncMock(side_effect=AssertionError('A valid cache hit cannot call transaction AI'))
-    monkeypatch.setattr(bank_extraction,'_extract_from_ai',fallback)
+    monkeypatch.setattr('accounting.document_ai.try_extract',fallback)
     result=await bank_extraction._extract_pdf(statement(tmp_path/'fresh.pdf',2,opening=50000),'',10,'test')
     report=result['validation_report']
     assert result['_extraction_route']=='config_first' and report['extraction']['recipe']['cache_state']=='hit'
@@ -310,14 +304,11 @@ async def test_summary_uncertainty_does_not_skip_config_learning_or_save_unverif
 @pytest.mark.asyncio
 async def test_blank_last_narration_survives_config_reuse_import_and_review(billing_db, tmp_path, monkeypatch, summary_provider):
     from accounting import bank_review
-    from settings import get_settings
     pool, db = billing_db.pool, billing_db.database
-    cfg = get_settings().model_copy(update={'BANK_EXTRACTION_STRATEGY': 'config_first', 'BANK_FULL_AI_ENABLED': False})
-    monkeypatch.setattr(bank_extraction, 'get_settings', lambda: cfg)
     monkeypatch.setattr(bank_extraction, 'accounting_pool', AsyncMock(return_value=pool))
     monkeypatch.setattr(bank_extraction, 'apply_saved_ledger_mappings', AsyncMock())
     fallback = AsyncMock(side_effect=AssertionError('Blank optional fields must not trigger full AI'))
-    monkeypatch.setattr(bank_extraction, '_extract_from_ai', fallback)
+    monkeypatch.setattr('accounting.document_ai.try_extract', fallback)
     learn = AsyncMock(side_effect=AssertionError('Blank optional fields must not require learning'))
     monkeypatch.setattr(config_extraction, 'generate_config', learn)
     await bank_review.initialize(pool)

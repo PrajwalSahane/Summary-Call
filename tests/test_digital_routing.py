@@ -83,8 +83,10 @@ def _assert_needs_ocr(result):
     assert result.get("needs_ocr") is True or "needs_ocr" in result.get("reasons", [])
 
 
-def test_local_ocr_is_disabled_by_default():
-    assert app_settings._defaults()["BANK_LOCAL_OCR_ENABLED"] is False
+def test_document_ai_is_off_without_an_api_key():
+    from accounting.document_ai import enabled
+    assert app_settings._defaults()["BANK_DOCUMENT_AI_ENABLED"] is True
+    assert enabled() is False
 
 
 @pytest.mark.asyncio
@@ -95,23 +97,18 @@ def test_local_ocr_is_disabled_by_default():
 async def test_local_acceptance_does_not_require_or_invent_optional_bank_name(
     monkeypatch, caller_bank, expected_bank
 ):
-    _library_first(monkeypatch)
     local = AsyncMock(return_value=_accepted_candidate(bank_name=None))
     ai = AsyncMock(side_effect=AssertionError("missing optional bank name must not trigger AI"))
-    monkeypatch.setattr(extraction, "_try_local_statement", local)
-    monkeypatch.setattr(extraction, "_extract_from_ai", ai)
+    monkeypatch.setattr('accounting.config_extraction.extract', local)
+    monkeypatch.setattr('accounting.document_ai.try_extract', ai)
+    monkeypatch.setattr(extraction, 'accounting_pool', AsyncMock(return_value=object()))
     monkeypatch.setattr(extraction, "apply_saved_ledger_mappings", AsyncMock())
-    monkeypatch.setattr(
-        extraction.openrouter,
-        "validate_configuration",
-        Mock(side_effect=AssertionError("accepted local extraction must not configure a provider")),
-    )
 
     result = await extraction.extract_from_saved_pdf(
         "digital.pdf", caller_bank, 7, "missing-bank"
     )
 
-    local.assert_awaited_once_with("digital.pdf")
+    local.assert_awaited_once()
     ai.assert_not_awaited()
     assert result["extracted"]["Account_Branch"] == expected_bank
     assert result["extracted"]["Account_Number"] == "001234"
@@ -119,20 +116,20 @@ async def test_local_acceptance_does_not_require_or_invent_optional_bank_name(
 
 @pytest.mark.asyncio
 async def test_needs_ocr_partial_result_becomes_blocked_draft_without_full_ai(monkeypatch):
-    _library_first(monkeypatch)
     monkeypatch.setattr(extraction, "apply_saved_ledger_mappings", AsyncMock())
+    monkeypatch.setattr(extraction, 'accounting_pool', AsyncMock(return_value=object()))
     partial = _accepted_candidate(bank_name="Local guess")
     partial.update({"accepted": False, "needs_ocr": True, "reasons": ["needs_ocr"]})
     local = AsyncMock(return_value=partial)
     ai = AsyncMock(return_value=_ai_result())
-    monkeypatch.setattr(extraction, "_try_local_statement", local)
-    monkeypatch.setattr(extraction, "_extract_from_ai", ai)
+    monkeypatch.setattr('accounting.config_extraction.extract', local)
+    monkeypatch.setattr('accounting.document_ai.try_extract', ai)
 
     result = await extraction.extract_from_saved_pdf(
         "scanned.pdf", "Caller bank", 7, "scan-fallback"
     )
 
-    local.assert_awaited_once_with("scanned.pdf")
+    local.assert_awaited_once()
     ai.assert_not_awaited()
     assert result["transactions"][0]["Description"] == "Digital transfer"
     assert not result["validation_report"]["review"]["permission_to_post"]
@@ -140,17 +137,18 @@ async def test_needs_ocr_partial_result_becomes_blocked_draft_without_full_ai(mo
 
 @pytest.mark.asyncio
 async def test_malformed_accepted_local_candidate_falls_back_without_raising(monkeypatch):
-    _library_first(monkeypatch)
     malformed = _accepted_candidate()
     malformed["meta"] = []
     local = AsyncMock(return_value=malformed)
     ai = AsyncMock(return_value=_ai_result())
-    monkeypatch.setattr(extraction, "_try_local_statement", local)
-    monkeypatch.setattr(extraction, "_extract_from_ai", ai)
+    monkeypatch.setattr('accounting.config_extraction.extract', local)
+    monkeypatch.setattr('accounting.document_ai.try_extract', ai)
+    monkeypatch.setattr(extraction, 'accounting_pool', AsyncMock(return_value=object()))
+    monkeypatch.setattr(extraction, "apply_saved_ledger_mappings", AsyncMock())
 
     result = await extraction.extract_from_saved_pdf("malformed.pdf", "Caller bank", 7, "malformed")
 
-    local.assert_awaited_once_with("malformed.pdf")
+    local.assert_awaited_once()
     ai.assert_awaited_once()
     assert result["transactions"][0]["Description"] == "AI fallback transfer"
 

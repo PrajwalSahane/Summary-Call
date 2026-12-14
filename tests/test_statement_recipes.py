@@ -205,20 +205,19 @@ async def test_first_document_learns_then_different_length_only_calls_summary(tm
 
 @pytest.mark.asyncio
 async def test_upload_never_calls_full_ai_and_revalidation_keeps_recipe_block(tmp_path, monkeypatch, provider):
-    from settings import get_settings
-    config = get_settings().model_copy(update={'BANK_EXTRACTION_STRATEGY': 'recipe_first'})
-    monkeypatch.setattr(bank_extraction, 'get_settings', lambda: config)
     monkeypatch.setattr(bank_extraction, 'accounting_pool', AsyncMock(return_value=object()))
     monkeypatch.setattr(bank_extraction, 'apply_saved_ledger_mappings', AsyncMock())
     fallback = AsyncMock(side_effect=AssertionError('No transaction LLM fallback'))
-    monkeypatch.setattr(bank_extraction, '_extract_from_ai', fallback)
+    monkeypatch.setattr('accounting.document_ai.try_extract', fallback)
     store = MemoryStore()
     monkeypatch.setattr(recipe_extraction, 'RecipeStore', lambda pool, company: store)
     path = tmp_path / 'new.pdf'
     statement(path)
+    candidate = await recipe_extraction.extract(path, 10, pool=object())
+    monkeypatch.setattr('accounting.config_extraction.extract', AsyncMock(return_value=candidate))
     result = await bank_extraction._extract_pdf(path, '', 10, 'new')
     report = result['validation_report']
-    assert report['status'] == 'FAILED' and result['_extraction_route'] == 'recipe_first'
+    assert report['status'] == 'FAILED' and result['_extraction_route'] == 'config_first'
     checked = bank_review.revalidate_transactions(result['transactions'], report['extracted_summary'], result['transactions'], report)
     assert checked['report']['status'] == 'FAILED'
     with pytest.raises(bank_review.ValidationConflict):

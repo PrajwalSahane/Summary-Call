@@ -297,6 +297,9 @@ export const bankReviewApi = {
     update: (revisions, changes) => api.patch('/bank-review/entries', { revisions, changes }),
     delete: revisions => api.post('/bank-review/delete', { revisions }),
     preparePosting: (id, body) => api.post(`/bank-review/${id}/posting/prepare`, body),
+    tallyXml: (id, body) => api.post(`/bank-review/${id}/tally-xml`, body),
+    confirmFormat: (id, body) => api.post(`/bank-review/${id}/format/confirm`, body),
+    revokeFormat: (id, body) => api.post(`/bank-review/${id}/format/revoke`, body),
     pendingPosting: id => api.get(`/bank-review/${id}/posting/pending`),
     postingStatus: (id, token) => api.get(`/bank-review/${id}/posting/${token}`),
 }
@@ -340,6 +343,7 @@ export const tallyMastersApi = {
     listGroups:          (company) => api.get(`/tally/masters/groups?company=${encodeURIComponent(company || '')}`),
     listVoucherTypes:    (company) => api.get(`/tally/masters/voucher-types?company=${encodeURIComponent(company || '')}`),
     status:              ()        => api.get('/tally/masters/status'),
+    masterXml: (body) => api.post('/tally/masters/xml', body),
     reset: (opts = {}) => {
         const q = new URLSearchParams()
         if (opts.masterType)    q.set('master_type', opts.masterType)

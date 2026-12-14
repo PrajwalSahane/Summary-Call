@@ -15,7 +15,7 @@ const actions = {
     totals_unavailable: 'Confirm total is not printed',
 }
 
-export default function ExtractionReview({ statementId, revision, onSource, onReload, onEditSummary, onEditEntry, validationProblem, onRecheck, recheckDisabled, children }) {
+export default function ExtractionReview({ statementId, revision, onSource, onReload, onEditSummary, onEditEntry, validationProblem, onRecheck, recheckDisabled, formatStatus, onConfirmFormat, onRevokeFormat, children }) {
     const [review, setReview] = useState(null)
     const [filter, setFilter] = useState('open')
     const [page, setPage] = useState(1)
@@ -76,6 +76,28 @@ export default function ExtractionReview({ statementId, revision, onSource, onRe
     return <details className={`extraction-review${needsAttention || error ? ' needs-attention' : ''}`} aria-label="Statement checks">
         <summary>{error ? 'Could not check statement' : !review ? 'Checking statement…' : needsAttention ? review.open_count > 0 ? `${review.open_count} ${review.open_count === 1 ? 'item needs' : 'items need'} your attention` : 'Statement needs a check' : 'Statement checks complete'}<span>Check details</span></summary>
         {validationProblem && <p>{validationProblem}{' '}<button type="button" className="btn btn-ghost btn-sm" disabled={busy || recheckDisabled} onClick={onRecheck}>Check again</button></p>}
+        {onConfirmFormat && formatStatus === 'candidate' && <p>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={async () => {
+                const note = window.prompt('Describe what you checked on this statement (at least 8 characters). Future statements with this layout can skip format review. This does not post vouchers.')
+                if (!note || note.trim().length < 8) return
+                setBusy(true)
+                setError('')
+                try { await onConfirmFormat(note.trim()); await onReload() }
+                catch (err) { setError(err.response?.data?.detail || err.message || 'The format could not be confirmed.') }
+                finally { setBusy(false) }
+            }}>Confirm this format</button>
+        </p>}
+        {onRevokeFormat && formatStatus === 'promoted' && <p>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={async () => {
+                const note = window.prompt('Why are you revoking this format? Later statements will not reuse it. At least 8 characters.')
+                if (!note || note.trim().length < 8) return
+                setBusy(true)
+                setError('')
+                try { await onRevokeFormat(note.trim()); await onReload() }
+                catch (err) { setError(err.response?.data?.detail || err.message || 'The format could not be revoked.') }
+                finally { setBusy(false) }
+            }}>Revoke format confirmation</button>
+        </p>}
         {error && <p role="alert">{typeof error === 'string' ? error : error.message}</p>}
         {children}
         {review && <>
@@ -133,5 +155,8 @@ ExtractionReview.propTypes = {
     validationProblem: PropTypes.string,
     onRecheck: PropTypes.func.isRequired,
     recheckDisabled: PropTypes.bool,
+    formatStatus: PropTypes.string,
+    onConfirmFormat: PropTypes.func,
+    onRevokeFormat: PropTypes.func,
     children: PropTypes.node,
 }

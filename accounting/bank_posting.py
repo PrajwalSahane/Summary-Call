@@ -117,7 +117,7 @@ def validate_xml(xml, company, statement, rows):
                 raise ValueError('Posting amounts or debit/credit signs differ from the verified transaction')
 
 
-async def prepare(pool, firm, user, statement, revisions, company, tally_url, xml, *, bridge_id=None, account_revision=None, duplicate_approval=None):
+async def prepare(pool, firm, user, statement, revisions, company, tally_url, *, bridge_id=None, account_revision=None, duplicate_approval=None, include_sv_range=True):
     from accounting.bank_review import verified_row, require_current_validation
 
     if not revisions or len(revisions) > 5000 or any(key < 1 or value < 1 for key, value in revisions.items()):
@@ -133,7 +133,7 @@ async def prepare(pool, firm, user, statement, revisions, company, tally_url, xm
     ids = sorted(revisions)
     async with pool.acquire() as conn:
         async with conn.transaction():
-            linked = await conn.fetchrow('''SELECT s.company_id,s.file_name,s.validation_status,s.validation_report_json,c.tally_company_name FROM statements s
+            linked = await conn.fetchrow('''SELECT s.company_id,s.file_name,s.from_date,s.to_date,s.validation_status,s.validation_report_json,c.tally_company_name FROM statements s
                 JOIN companies c ON c.id=s.company_id WHERE s.id=$1 AND c.firm_id=$2 FOR UPDATE OF s FOR SHARE OF c''', statement, firm)
             if not linked or (linked['tally_company_name'] or '').strip() != company:
                 raise PostingConflict('Select the Tally company linked to this statement')
@@ -163,6 +163,12 @@ async def prepare(pool, firm, user, statement, revisions, company, tally_url, xm
                 if row['posting_batch_id'] or row['tally_synced'] == 1 or row['tally_pushed_at']:
                     raise PostingConflict('A selected transaction is already posted or has a pending posting')
                 verified_row(dict(row))
+            from accounting.tally_xml import build_tally_xml, posting_options_from_account
+            built = build_tally_xml([dict(row) for row in rows], **posting_options_from_account(
+                account, company, linked, include_sv_range=include_sv_range))
+            if built['bad_date_rows']:
+                raise ValueError('One or more rows have no valid date')
+            xml = built['xml']
             validate_xml(xml, company, statement, rows)
             for voucher in ET.fromstring(xml).findall('.//VOUCHER'):
                 entries=voucher.findall('ALLLEDGERENTRIES.LIST')

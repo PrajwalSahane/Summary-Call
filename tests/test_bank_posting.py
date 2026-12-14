@@ -39,8 +39,7 @@ async def verified(pool, ids=(1,)):
 
 async def prepare(pool, revisions, **kwargs):
     return await bank_posting.prepare(pool, 1, 1, 1, revisions,
-        kwargs.get('company', 'QA Company'), 'http://127.0.0.1:9000',
-        kwargs.get('xml', voucher_xml(revisions)))
+        kwargs.get('company', 'QA Company'), 'http://127.0.0.1:9000')
 
 
 def accepted(count=1):
@@ -52,7 +51,12 @@ async def test_bank_claim_freezes_evidence_and_protects_edits(bank_db):
     pool, _ = bank_db
     revisions = await verified(pool)
     batch = await prepare(pool, revisions)
-    assert batch['xml'] == voucher_xml()
+    from accounting.tally_xml import build_tally_xml
+    async with pool.acquire() as conn:
+        rows = [dict(row) for row in await conn.fetch('SELECT * FROM transactions WHERE id=1')]
+    expected = build_tally_xml(rows, parts='vouchers_only', tally_company='QA Company', bank_ledger='QA Bank')
+    assert batch['xml'] == expected['xml']
+    bank_posting.validate_xml(batch['xml'], 'QA Company', 1, rows)
     assert batch['company'] == 'QA Company'
     assert batch['tally_url'] == 'http://127.0.0.1:9000'
     assert batch['transaction_ids'] == [1]
@@ -75,7 +79,7 @@ async def test_bank_claim_requires_owned_unchanged_verified_rows(bank_db):
     pool, _ = bank_db
     revisions = await verified(pool)
     with pytest.raises(bank_posting.PostingConflict, match='linked'):
-        await prepare(pool, revisions, company='Another Company', xml=voucher_xml(company='Another Company'))
+        await prepare(pool, revisions, company='Another Company')
     for invalid in ({1: 1}, {2: 1}, {1: 2, 121: 1}):
         with pytest.raises(bank_posting.PostingConflict):
             await prepare(pool, invalid)
@@ -88,7 +92,7 @@ async def test_invalid_tally_url_never_reserves_a_batch(bank_db, url):
     pool, _ = bank_db
     revisions = await verified(pool)
     with pytest.raises(ValueError, match='HTTP server URL'):
-        await bank_posting.prepare(pool, 1, 1, 1, revisions, 'QA Company', url, voucher_xml())
+        await bank_posting.prepare(pool, 1, 1, 1, revisions, 'QA Company', url)
     assert await bank_posting.pending(pool, 1, 1) == []
 
 
@@ -105,11 +109,13 @@ async def test_invalid_tally_url_never_reserves_a_batch(bank_db, url):
 ])
 async def test_bank_xml_must_match_the_verified_record(bank_db, old, new):
     pool, _ = bank_db
-    revisions = await verified(pool)
+    from accounting.tally_xml import build_tally_xml
+    async with pool.acquire() as conn:
+        rows = [dict(row) for row in await conn.fetch('SELECT * FROM transactions WHERE id=1')]
+    xml = build_tally_xml(rows, parts='vouchers_only', tally_company='QA Company', bank_ledger='QA Bank')['xml']
     with pytest.raises(ValueError):
-        await prepare(pool, revisions, xml=voucher_xml().replace(old, new))
+        bank_posting.validate_xml(xml.replace(old, new), 'QA Company', 1, rows)
     assert await bank_posting.pending(pool, 1, 1) == []
-    assert (await bank_review.listing(pool, 1, 1))['items'][0]['revision'] == 2
 
 
 @pytest.mark.asyncio
@@ -221,7 +227,7 @@ async def test_bank_posting_http_contracts_reject_unauthorized_access(bank_db):
     app.include_router(create_router(caller, lambda info: info['firm_id'], owned, get_pool))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
         headers = {'Authorization': 'Bearer test'}
-        body = {'revisions': revisions, 'company': 'QA Company', 'tally_url': 'http://127.0.0.1:9000', 'xml': voucher_xml()}
+        body = {'revisions': revisions, 'company': 'QA Company', 'tally_url': 'http://127.0.0.1:9000'}
         assert (await client.post('/api/bank-review/1/posting/prepare', json=body)).status_code == 401
         assert (await client.post('/api/bank-review/2/posting/prepare', headers=headers, json=body)).status_code == 403
         response = await client.post('/api/bank-review/1/posting/prepare', headers=headers, json=body)

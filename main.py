@@ -30,6 +30,7 @@ from security_headers import RequestSizeMiddleware, SecurityHeadersMiddleware
 import uuid
 from accounting.imports import ImportProblem
 from accounting.bank_extraction import _VALID_VOUCHER_TYPES
+from accounting.tally_xml import MasterXmlBody, build_master_xml
 from Database.supabasedb import _get_pool as accounting_pool
 from settings import get_settings
 from google.auth.transport import requests as google_requests
@@ -1494,6 +1495,17 @@ async def tally_masters_voucher_types(
         firm_id, "voucher_type", tally_company=(company if company else None)
     )
     return JSONResponse(content={"items": items})
+
+
+@app.post('/api/tally/masters/xml')
+async def tally_master_xml(req: MasterXmlBody, authorization: Optional[str] = Header(None)):
+    """Ledger master envelope. The browser sends this XML to the local bridge; it is not a voucher posting."""
+    await _get_caller_info(authorization)
+    try:
+        xml = build_master_xml(**req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {'xml': xml}
 
 
 @app.get("/api/tally/masters/status")

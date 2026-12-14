@@ -48,8 +48,8 @@ async def test_partial_upload_returns_blocked_draft_with_source_evidence(tmp_pat
     path = statement(tmp_path/'source.pdf',blank_last=True)
     candidate = extract_local_statement(path)
     candidate.update(accepted=False,reasons=['unresolved_table_content'])
-    monkeypatch.setattr(bank_extraction,'get_settings',lambda: SimpleNamespace(BANK_EXTRACTION_STRATEGY='library_first',BANK_FULL_AI_ENABLED=False))
-    monkeypatch.setattr(bank_extraction,'_try_local_statement',AsyncMock(return_value=candidate))
+    monkeypatch.setattr('accounting.config_extraction.extract', AsyncMock(return_value=candidate))
+    monkeypatch.setattr(bank_extraction, 'accounting_pool', AsyncMock(return_value=object()))
     monkeypatch.setattr(bank_extraction,'apply_saved_ledger_mappings',AsyncMock())
     result = await bank_extraction._extract_pdf(path,'Example',1,'test')
     assert len(result['transactions']) == 3
@@ -221,9 +221,8 @@ async def test_upload_draft_review_correction_revalidation_and_retry(billing_db,
     candidate.update(accepted=False,reasons=['unassigned_footer_text'],unresolved_regions=[{
         'reason':'unassigned_footer_text','source_rects':[{'page':1,'x':0,'y':.9,'w':1,'h':.05}]}])
     monkeypatch.setenv('DOCS_DIR',str(tmp_path))
-    monkeypatch.setenv('BANK_EXTRACTION_STRATEGY','library_first')
-    monkeypatch.setenv('BANK_FULL_AI_ENABLED','false')
-    monkeypatch.setattr(bank_extraction,'_try_local_statement',AsyncMock(return_value=candidate))
+    monkeypatch.setattr('accounting.config_extraction.extract', AsyncMock(return_value=candidate))
+    monkeypatch.setattr(bank_extraction, 'accounting_pool', AsyncMock(return_value=db.pool))
     monkeypatch.setattr(bank_extraction,'apply_saved_ledger_mappings',AsyncMock())
     async def extractor(path,bank,company,stored,**kwargs):
         return await bank_extraction._extract_pdf(path,bank,company,stored)
