@@ -111,7 +111,7 @@ def test_xlsx_late_header_serial_dates_and_clean_review():
     assert [t['Date'] for t in result['transactions']] == ['2026-04-01', '2026-04-02']
     from accounting.extraction_review import refresh
     report = result['validation_report']
-    review = refresh(report)
+    refresh(report)
     assert not [i for i in report['review']['issues'] if i['reason'] in ('summary_not_found', 'legacy_evidence_unknown')]
 
 

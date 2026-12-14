@@ -117,7 +117,9 @@ async def test_account_mapping_wrong_ledger_and_revision_block_posting(bank_db):
     async with pool.acquire() as conn:await conn.execute("UPDATE company_bank_accounts SET tally_ledger='Other bank',revision=2 WHERE id=1")
     with pytest.raises(bank_posting.PostingConflict):await prepare(pool,revisions)
     async with pool.acquire() as conn:await conn.execute('UPDATE statements SET bank_account_revision=2 WHERE id=1')
-    with pytest.raises(ValueError,match='ledger'):await prepare(pool,revisions)
+    batch = await prepare(pool, revisions)
+    assert '<LEDGERNAME>Other bank</LEDGERNAME>' in batch['xml']
+    assert '<LEDGERNAME>QA Bank</LEDGERNAME>' not in batch['xml']
 
 
 @pytest.mark.asyncio

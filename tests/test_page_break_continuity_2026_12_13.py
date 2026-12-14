@@ -5,7 +5,6 @@ All fixtures are synthetic and bank-neutral; they exercise layout mechanisms onl
 import fitz
 
 from accounting.local_statement import extract_local_statement
-from accounting.statement_fields import lines
 from accounting.statement_hints import carried_balance_line, pagination_span, regions
 from accounting.statement_layout import _body_line, header_layout
 

@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from accounting.statement_fields import lines, parse_date, parse_money, row_has_date
+from accounting.statement_fields import lines, parse_date, parse_money
 from accounting.statement_layout import _body_centers, _header_columns, _resolve_columns, heading
 
 ROLE = Literal['date', 'posting_date', 'value_date', 'description', 'reference', 'transaction_id', 'cheque_number',
