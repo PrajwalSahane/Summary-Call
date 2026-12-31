@@ -5,6 +5,7 @@ Run: python bridge_server.py
 from __future__ import annotations
 
 import asyncio
+import hmac
 import ipaddress
 import os
 import re
@@ -15,8 +16,9 @@ from urllib.parse import urlparse
 
 import httpx
 from posting_journal import reserve as reserve_posting, finish as finish_posting, lookup as lookup_posting, release_unsent, PostingConflict
-from fastapi import Body, FastAPI, Header, HTTPException
+from fastapi import Body, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 DEFAULT_BRIDGE_HOST = os.environ.get("TALLY_BRIDGE_HOST", "127.0.0.1")
@@ -96,13 +98,20 @@ _LIST_OF_COMPANIES_DATA_XML = """<?xml version="1.0" encoding="utf-8"?>
 </ENVELOPE>"""
 
 
+def _token_matches(candidate: Optional[str]) -> bool:
+    if not BRIDGE_TOKEN or not candidate:
+        return False
+    return hmac.compare_digest(candidate.encode("utf-8"), BRIDGE_TOKEN.encode("utf-8"))
+
+
 def _check_token(authorization: Optional[str], x_token: Optional[str]) -> None:
     if not BRIDGE_TOKEN:
         return
     bearer = None
     if authorization and authorization.lower().startswith("bearer "):
         bearer = authorization[7:].strip()
-    if bearer == BRIDGE_TOKEN or (x_token and x_token.strip() == BRIDGE_TOKEN):
+    header_token = x_token.strip() if x_token else None
+    if _token_matches(bearer) or _token_matches(header_token):
         return
     raise HTTPException(status_code=401, detail="Invalid or missing bridge token")
 
@@ -238,16 +247,25 @@ def _interpret_tally_import_response(
     return False, "No explicit Tally acceptance count. Check Tally before retrying.", {**di, **hints}
 
 
+_PRODUCTION_BRIDGE_ORIGINS = (
+    "https://godvalley.ai",
+    "https://www.godvalley.ai",
+)
+
+
 def _bridge_cors_origins() -> list[str]:
     """Browser origins allowed to call the local bridge.
 
-    Defaults to ``*`` (the bridge's real auth is the shared token + loopback
-    binding), but can be locked to the app origin via TALLY_BRIDGE_ALLOW_ORIGINS.
+    Packaged builds trust only the production site. Local Vite origins require
+    an explicit TALLY_BRIDGE_ALLOW_ORIGINS value. ``*`` remains available only
+    when that env var is set to ``*``.
     """
     raw = (os.environ.get("TALLY_BRIDGE_ALLOW_ORIGINS") or "").strip()
-    if not raw or raw == "*":
+    if raw == "*":
         return ["*"]
-    return [o.strip() for o in raw.split(",") if o.strip()]
+    if raw:
+        return [o.strip() for o in raw.split(",") if o.strip()]
+    return list(_PRODUCTION_BRIDGE_ORIGINS)
 
 
 app = FastAPI(title="GodValley Tally Bridge", version="1.0.0")
@@ -259,6 +277,15 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def trusted_origin(request: Request, call_next):
+    origin = request.headers.get("origin")
+    allowed = _bridge_cors_origins()
+    if origin and allowed != ["*"] and origin not in allowed:
+        return JSONResponse({"detail": "Origin not allowed"}, status_code=403)
+    return await call_next(request)
 
 
 class ImportBody(BaseModel):

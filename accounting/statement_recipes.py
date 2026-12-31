@@ -107,11 +107,9 @@ async def initialize(pool):
                 details JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
             CREATE INDEX IF NOT EXISTS statement_recipes_layouts ON statement_recipes USING GIN((recipe->'layouts'));
-            ALTER TABLE statement_recipes ENABLE ROW LEVEL SECURITY;
-            ALTER TABLE statement_recipe_calls ENABLE ROW LEVEL SECURITY;
-            ALTER TABLE statement_recipe_events ENABLE ROW LEVEL SECURITY;
-            REVOKE ALL ON statement_recipes,statement_recipe_calls,statement_recipe_events FROM PUBLIC;
         ''')
+        from Database.access import RECIPE_TABLES, revoke_browser_roles
+        await revoke_browser_roles(conn, RECIPE_TABLES)
 
 
 def decode(value):

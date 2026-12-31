@@ -8,7 +8,6 @@ const browser = await chromium.launch({ headless: true, executablePath: process.
 try {
     const context = await browser.newContext({ viewport: { width: 1680, height: 1100 }, reducedMotion: 'reduce' })
     await context.addInitScript(() => {
-        localStorage.setItem('pvs_token', 'synthetic-test-only')
         localStorage.setItem('pvs_user', JSON.stringify({ id: 1, firm_id: 7, first_name: 'Demo', role: 'admin', firm_name: 'Demo workspace' }))
         localStorage.setItem('pvs_theme', 'light')
     })
@@ -34,6 +33,7 @@ try {
         const reply = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) })
         if (url.origin !== origin) return reply({}, 503)
         if (!url.pathname.startsWith('/api/')) return route.continue()
+        if (url.pathname === '/api/auth/refresh') return reply({ token: 'synthetic-test-only' })
         if (url.pathname === '/api/statements') {
             const q = Object.fromEntries(url.searchParams)
             queries.push(q)

@@ -18,7 +18,7 @@ test('upload errors give a next step without exposing diagnostic text', () => {
 
 test('held results lead to usage management; expired results permit a fresh retry', async () => {
     const originalAdapter = api.defaults.adapter
-    globalThis.localStorage = { getItem: () => null }
+    globalThis.localStorage = { getItem: () => null, removeItem: () => {} }
     try {
         for (const status of ['held', 'expired']) {
             api.defaults.adapter = async config => ({ data: { status }, status: 200, config, headers: {} })

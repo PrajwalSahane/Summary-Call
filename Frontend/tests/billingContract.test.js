@@ -5,7 +5,7 @@ import api, { billingApi, statementsApi, pollStatementProcessing } from '../src/
 import { isPlanLimitError, planLimitRowCopy, uploadErrorFields } from '../src/utils/planLimitError.js'
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto
-globalThis.localStorage = { getItem: key => key === 'pvs_user' ? '{"firm_id":7}' : null }
+globalThis.localStorage = { getItem: key => key === 'pvs_user' ? '{"firm_id":7}' : null, removeItem: () => {} }
 
 function respond(data, status = 200) {
     return config => Promise.resolve({ data, status, statusText: 'OK', headers: {}, config })

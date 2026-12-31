@@ -73,6 +73,7 @@ Override with environment variables (or tray **Settings**):
 | `TALLY_BRIDGE_PORT` | Bridge port (default `17412`) |
 | `TALLY_SERVER_URL` | Tally HTTP URL (default `http://127.0.0.1:9000`) |
 | `TALLY_BRIDGE_TOKEN` | If set, clients must send `Authorization: Bearer <token>` or `X-Tally-Bridge-Token: <token>` on `/tally/*` routes |
+| `TALLY_BRIDGE_ALLOW_ORIGINS` | Comma-separated browser origins. Defaults to `https://godvalley.ai,https://www.godvalley.ai`. Set `http://localhost:5173,http://127.0.0.1:5173` for local Vite development. |
 | `TALLY_DEFAULT_COMPANY` | Optional hint stored by the tray app (web app still uses Review → Bridge) |
 
 In the GodValley **Review → Bridge** dialog, set **default counterparty** and **default bank** ledger names to match ledgers that **already exist** in the open Tally company (TallyPrime often ships **Miscellaneous Expenses** plural, not “Miscellaneous Expense”).

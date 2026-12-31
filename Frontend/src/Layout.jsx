@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import PageErrorBoundary from './components/PageErrorBoundary'
 import { Modal } from './components/WorkspaceUI'
+import { logoutSession } from './session'
 
 const navigation = [
     {
@@ -104,8 +105,9 @@ export default function Layout({ children }) {
             /* Navigation does not depend on stored preferences. */
         }
     }
-    function logout() {
-        localStorage.clear()
+    async function logout() {
+        await logoutSession()
+        try { localStorage.clear() } catch { /* Session cookies and memory are already cleared. */ }
         setMobileOpen(false)
         navigate('/login')
     }

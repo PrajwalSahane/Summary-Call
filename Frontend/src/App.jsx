@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { MotionConfig } from 'framer-motion'
 import PageErrorBoundary from './components/PageErrorBoundary'
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
@@ -6,6 +6,7 @@ import { ToastProvider } from './Toast'
 import { ThemeProvider } from './ThemeContext'
 import { TallyProvider } from './TallyContext'
 import Layout from './Layout'
+import { isAuthenticated, readStoredUser, restoreSession } from './session'
 const Login = lazy(() => import('./pages/Login'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Statements = lazy(() => import('./pages/Statements'))
@@ -18,18 +19,12 @@ const TallyMasters = lazy(() => import('./pages/TallyMasters'))
 import './index.css'
 
 function RequireAuth() {
-    return localStorage.getItem('pvs_token') ? <Outlet /> : <Navigate to="/login" replace />
+    return isAuthenticated() ? <Outlet /> : <Navigate to="/login" replace />
 }
 
 function RequireAdmin() {
-    const user = (() => {
-        try {
-            return JSON.parse(localStorage.getItem('pvs_user'))
-        } catch {
-            return null
-        }
-    })()
-    if (!localStorage.getItem('pvs_token')) return <Navigate to="/login" replace />
+    const user = readStoredUser()
+    if (!isAuthenticated()) return <Navigate to="/login" replace />
     if (user?.role !== 'admin') return <Navigate to="/dashboard" replace />
     return <Outlet />
 }
@@ -43,6 +38,18 @@ function PageLoader() {
 }
 
 export default function App() {
+    const [sessionReady, setSessionReady] = useState(false)
+
+    useEffect(() => {
+        let cancelled = false
+        restoreSession().finally(() => {
+            if (!cancelled) setSessionReady(true)
+        })
+        return () => { cancelled = true }
+    }, [])
+
+    if (!sessionReady) return <PageLoader />
+
     return (
         <MotionConfig reducedMotion="user">
             <ThemeProvider>

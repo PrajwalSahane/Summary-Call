@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { GoogleLogin, useGoogleOAuth } from '@react-oauth/google'
 import { CheckCircle2, FileCheck2, ShieldCheck, ArrowLeft, Check, Copy, Mountain, Eye, EyeOff } from 'lucide-react'
 import { authApi } from '../api'
+import { applyAuthPayload } from '../session'
 
 const googleClientId = clientConfig.googleClientId
 const googleConfigured = Boolean(googleClientId)
@@ -126,9 +127,7 @@ export default function Login() {
     const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
     function completeLogin(data) {
-        localStorage.setItem('pvs_token', data.token)
-        if (data.refresh_token) localStorage.setItem('pvs_refresh_token', data.refresh_token)
-        localStorage.setItem('pvs_user', JSON.stringify(data.user))
+        applyAuthPayload(data)
         if (data.user?.theme_preference) {
             setTheme(data.user.theme_preference)
         }
@@ -225,9 +224,7 @@ export default function Login() {
             }
             const { data } = await authApi.googleLogin(payload)
             if (googleRegMode === 'create' && data.invite_code) {
-                localStorage.setItem('pvs_token', data.token)
-                if (data.refresh_token) localStorage.setItem('pvs_refresh_token', data.refresh_token)
-                localStorage.setItem('pvs_user', JSON.stringify(data.user))
+                applyAuthPayload(data)
                 if (data.user?.theme_preference) {
                     setTheme(data.user.theme_preference)
                 }

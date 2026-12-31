@@ -12,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, StringConstraints
 from typing import Annotated, List, Literal, Optional
+from pathlib import Path
+import ipaddress
 from AI.pdf_transaction_highlight import find_highlight_rects_normalized
 from date_norm import year_month_key_from_tx_date
 from accounting import bank_review
@@ -110,7 +112,15 @@ async def lifespan(app: FastAPI):
 
 
 # ── App setup ─────────────────────────────────────────────────────────────────
-app = FastAPI(title="GodValley Accounting API", version="1.0.0", lifespan=lifespan)
+_docs_enabled = not get_settings().production
+app = FastAPI(
+    title="GodValley Accounting API",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 
 _cors_allow = get_settings().cors_origins
 app.add_middleware(
@@ -131,6 +141,105 @@ async def invalid_import(request, exc):
 DOCS_DIR = get_settings().DOCS_DIR
 
 _FRONTEND_DIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Frontend", "dist")
+_REFRESH_COOKIE = "accounting_refresh"
+_PROXY_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
+    "127.0.0.0/8", "::1/128", "fc00::/7", "fe80::/10",
+))
+
+
+def _parse_ip(value: str | None):
+    if not value:
+        return None
+    text = value.strip().strip("[]")
+    if text.lower().startswith("::ffff:"):
+        text = text[7:]
+    try:
+        return ipaddress.ip_address(text)
+    except ValueError:
+        return None
+
+
+def _is_proxy_address(value: str | None) -> bool:
+    address = _parse_ip(value)
+    return bool(address and any(address in network for network in _PROXY_NETWORKS))
+
+
+def _client_ip(request: Request) -> str:
+    """Return the caller IP used for auth rate limits.
+
+    On Render the process only sees the reverse-proxy peer, so forwarded headers
+    are consulted only when RENDER is set and that peer is a private/proxy hop.
+    Direct clients cannot spoof X-Forwarded-For to pick another bucket.
+    """
+    peer = request.client.host if request.client else None
+    if get_settings().RENDER and _is_proxy_address(peer):
+        forwarded = request.headers.get("x-forwarded-for") or ""
+        hops = [hop for hop in (_parse_ip(part) for part in forwarded.split(",")) if hop]
+        connecting = _parse_ip(request.headers.get("cf-connecting-ip"))
+        if connecting and (not hops or connecting in hops):
+            return str(connecting)
+        for hop in reversed(hops):
+            if not any(hop in network for network in _PROXY_NETWORKS):
+                return str(hop)
+        if hops:
+            return str(hops[-1])
+    return peer or "unknown"
+
+
+def _cookie_secure(request: Request) -> bool:
+    return get_settings().production or request.url.scheme == "https"
+
+
+def _set_refresh_cookie(response: JSONResponse, request: Request, token: str) -> JSONResponse:
+    response.set_cookie(
+        key=_REFRESH_COOKIE,
+        value=token,
+        httponly=True,
+        samesite="strict",
+        secure=_cookie_secure(request),
+        max_age=get_settings().REFRESH_TOKEN_TTL_SECONDS,
+        path="/api/auth",
+    )
+    return response
+
+
+def _clear_refresh_cookie(response: JSONResponse, request: Request) -> JSONResponse:
+    response.delete_cookie(
+        key=_REFRESH_COOKIE,
+        path="/api/auth",
+        httponly=True,
+        samesite="strict",
+        secure=_cookie_secure(request),
+    )
+    return response
+
+
+def _session_response(payload: dict, request: Request, status_code: int = 200) -> JSONResponse:
+    response = JSONResponse(status_code=status_code, content=payload)
+    refresh = payload.get("refresh_token")
+    if refresh:
+        _set_refresh_cookie(response, request, refresh)
+    return response
+
+
+def _frontend_file(full_path: str, dist_root: str | Path | None = None) -> Path | None:
+    """Return a file inside the built SPA directory, or None if the path escapes it."""
+    root = Path(dist_root or _FRONTEND_DIST).resolve()
+    if (
+        not full_path
+        or full_path.startswith("/")
+        or "\\" in full_path
+        or "\x00" in full_path
+        or any(part == ".." for part in Path(full_path).parts)
+    ):
+        return None
+    candidate = (root / full_path).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        return None
+    return candidate if candidate.is_file() else None
 
 
 def _resolve_statement_pdf_disk_path(file_name: str) -> Optional[str]:
@@ -172,7 +281,7 @@ class LoginRequest(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: Optional[str] = None
 
 
 class GoogleAuthRequest(BaseModel):
@@ -306,13 +415,16 @@ async def root():
     index_html = os.path.join(_FRONTEND_DIST, "index.html")
     if os.path.isfile(index_html):
         return FileResponse(index_html)
-    return {"status": "GodValley Accounting API running", "docs": "/docs"}
+    payload = {"status": "GodValley Accounting API running"}
+    if not get_settings().production:
+        payload["docs"] = "/docs"
+    return payload
 
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
 
 async def _limit_auth(request: Request, account: str | None = None):
-    client = request.client.host if request.client else 'unknown'
+    client = _client_ip(request)
     limits = [('ip:' + client, 120 if request.url.path.endswith('/refresh') else 60, 60)]
     if account:
         limits.append(('account:' + account.strip().casefold(), 10, 300))
@@ -394,7 +506,7 @@ async def login(req: LoginRequest, request: Request):
     if not user:
         raise HTTPException(status_code=401, detail="Invalid email or password")
     _check_user_active(user)
-    return JSONResponse(content=await _build_login_response(user, req.email))
+    return _session_response(await _build_login_response(user, req.email), request)
 
 
 @app.post("/api/auth/google")
@@ -442,7 +554,7 @@ async def google_auth(req: GoogleAuthRequest, request: Request):
 
     if user:
         _check_user_active(user)
-        return JSONResponse(content=await _build_login_response(user, email))
+        return _session_response(await _build_login_response(user, email), request)
 
     if not req.firm_name and not req.invite_code:
         raise HTTPException(
@@ -503,14 +615,15 @@ async def google_auth(req: GoogleAuthRequest, request: Request):
         payload["invite_code"] = firm.get("invite_code", "")
     else:
         payload["message"] = "Joined firm successfully!"
-    return JSONResponse(status_code=201, content=payload)
+    return _session_response(payload, request, status_code=201)
 
 
 @app.post("/api/auth/refresh")
-async def refresh_token(req: RefreshRequest, request: Request):
+async def refresh_token(request: Request, req: RefreshRequest = Body(default_factory=RefreshRequest)):
     """Exchange a valid refresh token for a fresh access token."""
     await _limit_auth(request)
-    claims = security.decode_refresh_token(security.extract_bearer(req.refresh_token) or req.refresh_token)
+    raw = (req.refresh_token or "").strip() or request.cookies.get(_REFRESH_COOKIE) or ""
+    claims = security.decode_refresh_token(security.extract_bearer(raw) or raw) if raw else None
     if not claims:
         raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
     user = await database.get_user_by_id(claims["user_id"])
@@ -518,10 +631,16 @@ async def refresh_token(req: RefreshRequest, request: Request):
         raise HTTPException(status_code=401, detail="Session expired. Sign in again.")
     _check_user_active(user)
     email = user.get("email") or claims.get("email") or ""
-    return JSONResponse(content={
+    return _session_response({
         "token": security.create_access_token(user["id"], email, user.get("session_version", 0)),
         "refresh_token": security.create_refresh_token(user["id"], email, user.get("session_version", 0)),
-    })
+    }, request)
+
+
+@app.post("/api/auth/logout")
+async def logout(request: Request):
+    """Clear the HttpOnly refresh cookie. Access tokens stay in browser memory only."""
+    return _clear_refresh_cookie(JSONResponse(content={"ok": True}), request)
 
 
 @app.put("/api/auth/theme")
@@ -1336,7 +1455,7 @@ async def patch_user_profile(
         updated['token'] = security.create_access_token(user_id, updated['email'], updated['session_version'])
         updated['refresh_token'] = security.create_refresh_token(user_id, updated['email'], updated['session_version'])
     updated.pop('session_version', None)
-    return JSONResponse(content=updated)
+    return _session_response(updated, request)
 
 
 # ── Tally Masters Cache (Companies / Ledgers / Groups / Voucher Types) ───────
@@ -1680,9 +1799,9 @@ def _mount_frontend_spa() -> None:
             or full_path.startswith("redoc/")
         ):
             raise HTTPException(status_code=404, detail="Not found")
-        candidate = os.path.join(_FRONTEND_DIST, full_path)
-        if full_path and os.path.isfile(candidate):
-            return FileResponse(candidate)
+        safe_file = _frontend_file(full_path)
+        if safe_file is not None:
+            return FileResponse(safe_file)
         index_html = os.path.join(_FRONTEND_DIST, "index.html")
         if os.path.isfile(index_html):
             return FileResponse(index_html)

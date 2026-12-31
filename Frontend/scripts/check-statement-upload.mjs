@@ -9,7 +9,6 @@ const browser = await chromium.launch({ headless: true, executablePath: process.
 try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
     await context.addInitScript(() => {
-        localStorage.setItem('pvs_token', 'synthetic-test-only')
         localStorage.setItem('pvs_user', JSON.stringify({ id: 1, firm_id: 7, first_name: 'Demo', role: 'admin' }))
         localStorage.setItem('pvs_active_tally_company', 'Acme Trading')
         localStorage.setItem('pvs_theme', 'dark')
@@ -24,6 +23,7 @@ try {
         const reply = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) })
         if (url.origin !== origin) return reply({}, 503)
         if (!url.pathname.startsWith('/api/')) return route.continue()
+        if (url.pathname === '/api/auth/refresh') return reply({ token: 'synthetic-test-only' })
         if (url.pathname === '/api/companies') return reply(companies)
         if (url.pathname === '/api/tally/masters/companies') return reply({ items: companies })
         if (url.pathname === '/api/statements') return reply({ items: [], total: 0 })
