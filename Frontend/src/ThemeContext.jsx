@@ -4,21 +4,13 @@ import { authApi } from './api'
 
 import { ThemeContext } from './contexts'
 
+import { isAuthenticated, readStoredUser } from './session'
+
 const THEME_KEY = 'pvs_theme'
 const USER_KEY = 'pvs_user'
-const TOKEN_KEY = 'pvs_token'
 
 function isLoggedIn() {
-    try { return Boolean(localStorage.getItem(TOKEN_KEY)) } catch { return false }
-}
-
-function readStoredUser() {
-    try {
-        const raw = localStorage.getItem(USER_KEY)
-        return raw ? JSON.parse(raw) : null
-    } catch {
-        return null
-    }
+    try { return isAuthenticated() || Boolean(readStoredUser()) } catch { return false }
 }
 
 function validTheme(value) {

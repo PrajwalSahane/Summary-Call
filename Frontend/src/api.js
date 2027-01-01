@@ -1,18 +1,20 @@
 import axios from 'axios'
 
 import { clientConfig } from './config.js'
+import { applyAuthPayload, clearSession, getAccessToken, readStoredUser } from './session.js'
 
 const api = axios.create({
     baseURL: '/api',
     timeout: 30000,
+    withCredentials: true,
 })
 
 // Attach token to every request
 api.interceptors.request.use(async cfg => {
-    const token = localStorage.getItem('pvs_token')
+    const token = getAccessToken()
     if (token) cfg.headers.Authorization = `Bearer ${token}`
     if (cfg.method === 'post' && !cfg.headers['Idempotency-Key']) {
-        const parts = [cfg.url, cfg.params || {}, localStorage.getItem('pvs_user') || '']
+        const parts = [cfg.url, cfg.params || {}, JSON.stringify(readStoredUser() || {})]
         if (cfg.data instanceof FormData) {
             for (const [name, value] of cfg.data.entries()) {
                 if (value instanceof Blob) {
@@ -28,11 +30,7 @@ api.interceptors.request.use(async cfg => {
 })
 
 function forceLogout() {
-    try {
-        localStorage.removeItem('pvs_token')
-        localStorage.removeItem('pvs_refresh_token')
-        localStorage.removeItem('pvs_user')
-    } catch { /* ignore */ }
+    clearSession()
     if (typeof window !== 'undefined' && window.location?.pathname !== '/login') {
         window.location.assign('/login')
     }
@@ -42,14 +40,11 @@ function forceLogout() {
 // concurrent 401s so we never fire multiple refresh calls at once.
 let refreshInFlight = null
 async function refreshAccessToken() {
-    const refresh_token = localStorage.getItem('pvs_refresh_token')
-    if (!refresh_token) throw new Error('No refresh token')
     if (!refreshInFlight) {
         refreshInFlight = axios
-            .post('/api/auth/refresh', { refresh_token }, { timeout: 30000 })
+            .post('/api/auth/refresh', {}, { timeout: 30000, withCredentials: true })
             .then(({ data }) => {
-                if (data?.token) localStorage.setItem('pvs_token', data.token)
-                if (data?.refresh_token) localStorage.setItem('pvs_refresh_token', data.refresh_token)
+                applyAuthPayload(data)
                 return data.token
             })
             .finally(() => { refreshInFlight = null })
@@ -95,7 +90,7 @@ api.interceptors.response.use(
                     return api(original)
                 }
             } catch (refreshError) {
-                if (localStorage.getItem('pvs_refresh_token') && ![401, 403].includes(refreshError.response?.status)) {
+                if (![401, 403].includes(refreshError.response?.status)) {
                     return Promise.reject(new Error('Unable to refresh your session right now. Please try again.'))
                 }
             }
@@ -126,7 +121,8 @@ export const authApi = {
     register: d => api.post('/auth/register', d),
     login: d => api.post('/auth/login', d),
     googleLogin: d => api.post('/auth/google', d),
-    refresh: refresh_token => api.post('/auth/refresh', { refresh_token }),
+    refresh: () => api.post('/auth/refresh', {}),
+    logout: () => api.post('/auth/logout', {}),
     updateTheme: theme => api.put('/auth/theme', { theme }),
 }
 

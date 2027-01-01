@@ -17,6 +17,7 @@ import PropTypes from 'prop-types'
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { tallyApi, tallyMastersApi, userPrefsApi } from './api'
+import { isAuthenticated } from './session'
 import {
     fetchBridgeHealth,
     tallyPingViaBridge,
@@ -56,7 +57,7 @@ export function TallyProvider({ children }) {
 
     // One-shot hydration from backend so activeCompany/autoSync survives new browsers
     useEffect(() => {
-        if (!localStorage.getItem('pvs_token')) return
+        if (!isAuthenticated()) return
         let cancelled = false
         userPrefsApi.get()
             .then(({ data }) => {
@@ -78,7 +79,7 @@ export function TallyProvider({ children }) {
 
     // Cache of companies currently visible in the header dropdown (from the firm-wide cache table).
     const refreshCompaniesCache = useCallback(async () => {
-        if (!localStorage.getItem('pvs_token')) return
+        if (!isAuthenticated()) return
         try {
             const { data } = await tallyMastersApi.listCompanies()
             const items = Array.isArray(data?.items) ? data.items : []
@@ -168,7 +169,7 @@ export function TallyProvider({ children }) {
         const val = (name || '').trim()
         setActiveCompanyState(val)
         safeLSSet(LS_ACTIVE_COMPANY, val)
-        if (!localStorage.getItem('pvs_token')) return
+        if (!isAuthenticated()) return
         userPrefsApi.update({ active_tally_company: val }).catch(() => { /* ignore */ })
     }, [])
 
@@ -176,7 +177,7 @@ export function TallyProvider({ children }) {
         const n = Math.max(0, Math.min(1440, parseInt(mins, 10) || 0))
         setAutoSyncMinutesState(n)
         safeLSSet(LS_AUTO_SYNC, n)
-        if (!localStorage.getItem('pvs_token')) return
+        if (!isAuthenticated()) return
         userPrefsApi.update({ tally_auto_sync_minutes: n }).catch(() => { /* ignore */ })
     }, [])
 

@@ -9,7 +9,6 @@ const browser = await chromium.launch({ headless: true, executablePath: process.
 try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
     await context.addInitScript(() => {
-        localStorage.setItem('pvs_token', 'synthetic-test-only')
         localStorage.setItem('pvs_user', JSON.stringify({ id: 1, firm_id: 7, first_name: 'Demo', role: 'admin' }))
     })
     let phase = 'failed'
@@ -24,6 +23,7 @@ try {
         const reply = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) })
         if (url.origin !== origin) return reply({}, 503)
         if (!url.pathname.startsWith('/api/')) return route.continue()
+        if (url.pathname === '/api/auth/refresh') return reply({ token: 'synthetic-test-only' })
         if (route.request().method() !== 'GET') requests.mutations++
         const fail = () => reply({ detail: 'timeout of 30000ms exceeded; internal connection details' }, 503)
         if (url.pathname === '/api/statements/111') {

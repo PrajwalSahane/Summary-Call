@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import api from '../src/api.js'
 
 test('API requests are bounded and preserve quota information for callers', async () => {
-    globalThis.localStorage = { getItem: () => null }
+    globalThis.localStorage = { getItem: () => null, removeItem: () => {} }
     try {
         assert.equal(api.defaults.timeout, 30000)
         const detail = { code: 'plan_limit_exceeded', message: 'Capacity exhausted', required: 12, remaining: 3 }
@@ -18,7 +18,7 @@ test('API requests are bounded and preserve quota information for callers', asyn
 test('new upload attempts get fresh keys; network retries preserve the supplied key', async () => {
     const { statementsApi } = await import('../src/api.js')
     const originalAdapter = api.defaults.adapter
-    globalThis.localStorage = { getItem: () => null }
+    globalThis.localStorage = { getItem: () => null, removeItem: () => {} }
     const keys = []
     api.defaults.adapter = async config => {
         keys.push(config.headers['Idempotency-Key'])
@@ -42,7 +42,7 @@ test('new upload attempts get fresh keys; network retries preserve the supplied 
 test('job failures expose a useful cause and mark only confirmed failures for a fresh retry', async () => {
     const { pollStatementProcessing } = await import('../src/api.js')
     const originalAdapter = api.defaults.adapter
-    globalThis.localStorage = { getItem: () => null }
+    globalThis.localStorage = { getItem: () => null, removeItem: () => {} }
     api.defaults.adapter = async config => ({ data: {
         job_id: 'synthetic-job', status: 'failed', error_code: 'provider_rate_limited',
         error: 'AI provider rate limit reached (HTTP 429)',

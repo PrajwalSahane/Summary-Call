@@ -17,6 +17,7 @@ import {
 import TallyBridgeSettingsPanel from '../TallyBridgeSettingsPanel'
 import { useTheme, useToast } from '../contexts'
 import { companiesApi, entityLedgerApi, profileApi } from '../api'
+import { applyAuthPayload } from '../session'
 import '../styles/settings-mapping.css'
 
 const TABS = [
@@ -538,8 +539,7 @@ function SecurityTab() {
         setBusy(true)
         try {
             const { data } = await profileApi.update({ password, current_password: currentPassword })
-            if (data.token) localStorage.setItem('pvs_token', data.token)
-            if (data.refresh_token) localStorage.setItem('pvs_refresh_token', data.refresh_token)
+            if (data.token) applyAuthPayload(data)
             setPassword('')
             setCurrentPassword('')
             setConfirmation('')

@@ -38,7 +38,11 @@ async def test_revoked_and_suspended_sessions_rejected_at_api(auth_api):
     payload = login.json()
     assert payload['user']['first_name'] == 'QA'
     headers = {'Authorization': 'Bearer ' + payload['token']}
+    cookie = login.headers.get('set-cookie', '')
+    assert 'accounting_refresh=' in cookie and 'HttpOnly' in cookie and 'SameSite=strict' in cookie
     assert (await client.get('/api/companies', headers=headers)).status_code == 200
+    cookie_refresh = await client.post('/api/auth/refresh', json={})
+    assert cookie_refresh.status_code == 200 and cookie_refresh.json()['token']
     for state in [dict(is_active=0), dict(is_active=1, session_version=1)]:
         user.update(state)
         assert (await client.get('/api/companies', headers=headers)).status_code == 401

@@ -14,6 +14,8 @@ services:
     region: singapore
     branch: main
     buildCommand: bash scripts/render-build.sh
+    # Client IP for auth rate limits is resolved in main._client_ip when RENDER=true.
+    # Do not pass --forwarded-allow-ips=* ; that would let callers spoof X-Forwarded-For.
     startCommand: uv run --no-sync uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:

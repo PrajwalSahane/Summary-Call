@@ -3,6 +3,21 @@ from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
+# React inline styles need style-src 'unsafe-inline'. Scripts stay same-origin
+# except the Google Identity and Razorpay checkout loaders the SPA already uses.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' https://accounts.google.com https://checkout.razorpay.com; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob: https:; "
+    "font-src 'self'; "
+    "connect-src 'self' http://127.0.0.1:* http://localhost:* "
+    "https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com "
+    "https://lumberjack.razorpay.com; "
+    "frame-src https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com; "
+    "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+)
+
 
 class RequestSizeMiddleware:
     """Bound bytes as ASGI receives them, including chunked multipart requests."""
@@ -50,7 +65,7 @@ class SecurityHeadersMiddleware:
                 headers['X-Content-Type-Options'] = 'nosniff'
                 headers['X-Frame-Options'] = 'DENY'
                 headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
-                headers['Content-Security-Policy'] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+                headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY
                 if scope['path'].startswith('/api/'):
                     headers['Cache-Control'] = 'no-store'
                 if scope.get('scheme') == 'https':

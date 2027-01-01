@@ -62,5 +62,9 @@ async def test_security_headers_protect_api_responses():
     assert response.headers['Cache-Control']=='no-store'
     assert response.headers['X-Content-Type-Options']=='nosniff'
     assert response.headers['X-Frame-Options']=='DENY'
-    assert 'frame-ancestors' in response.headers['Content-Security-Policy']
+    policy = response.headers['Content-Security-Policy']
+    assert "default-src 'self'" in policy
+    assert "script-src 'self'" in policy
+    assert "connect-src 'self'" in policy
+    assert 'frame-ancestors' in policy
     assert response.headers['Strict-Transport-Security']=='max-age=31536000'
